@@ -2,6 +2,12 @@
 
 本文对应2026-11-19发布的 v1.3.0 正式版，`VERSION` 与插件 manifest 均为 `1.3.0`。历史设计见 [v1.1知识库设计](knowledge-base-design-v1.1.md)。
 
+## 2026-11-30 总编剧中枢增量实现
+
+在已有实验工具上新增统一总编剧入口、writer/reviewer职责派单、匿名首读后核证、各角色自主查卡、受限同主笔返修、候选选稿和幂等恢复。主Skill与总编剧角色只进入同一决策说明；旧命令和正式状态门不变，选稿不批准正稿。中枢按项目开关启用，模型设置保留。
+
+实际代码、权限边界与验证证据见 [中枢架构设计](showrunner-architecture.md)，真实模型一场的首稿、审读和零改选稿见 [公交交班](examples/公交交班-showrunner.md)。它们是开发验证，不是八题作者盲选收益。现行实验工具及此前设计历史继续保留如下。
+
 ## 2026-11-30 创作质量实验实现
 
 新增 [creative_workflow.py](../mm-write-short-drama/scripts/creative_workflow.py) 和 [可执行生产流程](../mm-write-short-drama/references/production-workflow.md)，已接入Skill、主笔指南及正式工作流。发布程序基线仍是v1.3.0，本次代码记为Unreleased；默认模型及旧路线未改变。原方案提到的rc提交与107项基线仍未在本仓库复核。

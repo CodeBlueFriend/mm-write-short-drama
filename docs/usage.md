@@ -333,3 +333,21 @@ python3 "$SKILL_DIR/scripts/creative_workflow.py" "$PROJECT" configure --route l
 ```
 
 brief、dispatch、editorial、revision、preference、preferences、blind、vote和gate的真实输入格式、来源限制、失败留证及验证边界见 [生产流程](../mm-write-short-drama/references/production-workflow.md)。批次管理包保持现有接口，不用它代替按场简报；人工交接示例仍可使用。以上记录全部留在项目私有`.drama/creative/`，不上传私稿或用户选择。
+
+
+## 总编剧中枢：普通入口与持久化
+
+创作路由只维护在 [总编剧说明](../mm-write-short-drama/references/showrunner.md)。普通对话仍可说“就试写这一场”“只审核”“只改这两句”或“按确认大纲续第八集”；不要求先填JSON或初始化整季。用户选择独立角色时实际委派，环境仅支持同会话则如实记复读；不伪造独立调用。
+
+需要持久化、恢复或提交候选时：
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" configure --enabled yes
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" request --spec /absolute/request.json
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" status --target EP001:1-1
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" configure --enabled no
+```
+
+request返回唯一角色派单；run可实际调用runner，也可result导入实际Agent返回。first-read后才能context／reviewer lookup，review只交带原句的意见；decide由总编剧一次选择场次候选，不写正稿或approved。revision回原writerId，明确锁句解锁要有原话和定位。所有字段、真实命令、卡开关四组合及恢复边界见 [中枢操作说明](../mm-write-short-drama/references/showrunner-operations.md)。
+
+项目根现提供drama-showrunner.toml、drama-writer.toml、drama-reviewer.toml；单装Skill需另复制所需配置到实际项目。Skill与showrunner直接角色共享决策说明，不互相重新启动。旧creative_workflow、workflow、审读、统计与Word命令保持兼容，中枢开关关闭后仍可读旧稿与回执。

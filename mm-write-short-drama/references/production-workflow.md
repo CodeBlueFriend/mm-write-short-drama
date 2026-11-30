@@ -1,6 +1,10 @@
-# 创作质量实验路线：可执行流程
+# 创作质量实验能力：可执行流程
 
 此路线由 `scripts/creative_workflow.py` 提供。项目默认继续原流程，只有创作者明确试用后才 `configure --route lightweight`；`configure --route legacy` 随时回退。开关不改模型、不删除卡，不替代原规格、大纲确认、逐集批准、语义、连续性或Word实物验收。
+
+## 调度归属
+
+创作意图、派单、选稿及停止点统一见 [showrunner.md](showrunner.md)。中枢enabled开启时它是共同入口；下列creative_workflow命令是可复用能力，不自行触发下一阶段。旧实验开关不隐式启用中枢，主Skill与showrunner角色也不相互再启动。
 
 ## 从故事到本场
 

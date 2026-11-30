@@ -1,0 +1,122 @@
+# 总编剧中枢操作说明
+
+创作路由、角色职责及停止条件只维护在 [showrunner.md](showrunner.md)。本页描述 `scripts/showrunner.py` 的协议，不另行决定创作阶段。脚本只记录候选、角色结果与选稿指针，不写 `episodes/` 或生产批准。既有 `workflow.py`、状态迁移、审读及Word导出命令继续有效。
+
+## 开关与入口
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" configure --enabled yes
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" request --spec /absolute/request.json
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" status --target EP001:1-1
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" configure --enabled no
+```
+
+中枢默认关闭。开启时，由总编剧通过request生成一份派单；旧实验工具只是能力，不能再启动第二个总编剧。关闭后request返回legacy且不建任务，停止新角色执行和新选稿，已有稿件及回执仍可读。此前 `creative_workflow.py configure` 开关不隐式打开中枢。临时试戏也可仅在会话执行角色分工，用户不用先填写JSON或初始化整季；以下协议用于需存档或提交的任务。
+
+request示例：
+
+```json
+{
+  "requestId": "实际对话消息定位:本轮任务",
+  "request": "就试写这一场：师傅退休前把报站手册交给徒弟",
+  "target": "EP001:1-1",
+  "intent": "trial",
+  "scope": "trial",
+  "scene": "收车后的空车前门",
+  "stopAt": "交接结束",
+  "facts": [],
+  "mustKeep": [],
+  "freeSpace": ["具体动作与交接结果由主笔决定"],
+  "writerCards": true
+}
+```
+
+intent可为trial、diagnosis、revision、continuation、story_change、recognition。关键词推断仅覆盖常见例子，语义有歧义由总编剧显式传intent。相同requestId及相同输入返回同一任务；同ID换输入拒绝。字段scope仅trial/formal，continuation恒按正式门检查；正式候选的局改或审稿继承正式依赖。来源与末场组装复用 [旧简报协议](production-workflow.md)，管理答案不会自动进入主笔输入。
+
+返回task路径、role和intent。task目录的 `input.txt` 是该角色的材料；record含管理版本，留给总编剧。writer只见本场简报；reviewer首读只见匿名正文及 `audienceSources` 指定的观众已看前文，不含facts解释、排名或主笔卡日志。
+
+## 实际角色执行与返回
+
+可由Codex调用已加载的角色，或按相同职责在现有会话执行，真实方式如实记录。项目根提供drama_showrunner、drama_writer、drama_reviewer配置；仅复制Skill时须另放入实际项目，重新加载。总编剧直接读决策说明，不再加载主Skill；其余角色只执行派单，当前模型设置不改。
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" run --task /absolute/task/record.json --runner /absolute/runner.json
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" result --task /absolute/task/record.json \
+  --file /absolute/returned-text.md --execution /absolute/execution.json --status complete
+```
+
+run仅按runner启动程序，不自动加载项目自定义Agent配置，也不冒称实际调用了该配置；直接Agent委派则以运行时已加载角色为准。主笔input附只供按需查卡的接口位置，审稿接口在首读后的context中开放。run使用上一轮相同形式的runner：argv为真实命令数组、可选model/effort/writerId/timeoutSeconds。它在新进程／临时目录发送input.txt，留存stdin、stdout、stderr、退出码及耗时；拒绝resume/fork。writer成功返回存为候选，reviewer成功返回只存首读笔记。失败与超时只留失败结果，不自动选稿。对子程序的读写权限由运行环境控制，角色指令与本程序只规定候选输出，不构造虚假的独立沙箱。
+
+导入实际Agent返回时execution示例：
+
+```json
+{"mode":"independent_agent","agentId":"实际子任务ID","writerId":"实际唯一主笔ID","model":"unknown","actualModel":"unknown"}
+```
+
+主笔writerId必填；mode如实取independent_agent、fresh_process、same_conversation或unknown。记录独立声明与服务上下文验证状态分别保存，不能凭角色名声称服务端隐藏上下文已隔离。result状态可为complete、needs_material、failed。只读角色不写正文，所有结果 `productionApproval:false`。外部调用的真实可见消息、工具原文及隐藏上下文能取多少记录多少；本程序自身调用可精确记录stdin，不把导入时的说明冒充全量可见上下文。
+
+## 审稿的两步与知识检索
+
+diagnosis请求须给candidate快照，可选audienceSources（path/start/end）与facts、knowledge、mustKeep、sources、verification。已有选稿时默认取已选版本。第一步只交input.txt；先用实际笔记登记first-read：
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" first-read --task /absolute/reviewer-task/record.json \
+  --file /absolute/first-notes.md --execution /absolute/execution.json
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" context --task /absolute/reviewer-task/record.json \
+  --reading /absolute/reading/record.json
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" lookup --task /absolute/reviewer-task/record.json \
+  --actor reviewer --query '眼前的具体疑问' --stage scene --reading /absolute/reading/record.json
+```
+
+未留首读记录不能开context或查卡；同会话首读标同会话复读，不算独立盲读。context开放核证字段和依赖路径摘要，原场可按来源继续读；不开放主笔用卡日志。主笔可在写作时用同一lookup，actor writer，无需reading。可加 `--kb /absolute/personal-kb`，否则沿用现有向上查个人库、启用卡优先、内置兜底与去重。lookup保存实际卡ID、版本、来源、适用条件和例外，不改原卡及索引；角色可独立查、变通或跳过。
+
+第二步 `review --task ... --reading ... --report FILE` 输入：
+
+```json
+{
+  "reviewer": "实际审稿人",
+  "recommendation": "preserve",
+  "keep": "稿件中值得保留的原句",
+  "firstLoss": null,
+  "issues": []
+}
+```
+
+recommendation为preserve、local_revision、story_revision、needs_material。没有可保留处可用keep:null加keepReason，不强迫表扬；firstLoss无卡点可为null。问题须有quote、audienceEffect、problem及kind（hard/dramatic/taste）；局改还需allowedLines（原稿1起闭区间）。审稿报告绑定候选、首读和task，不能跨target凭相同正文hash借用。
+
+`method --spec FILE` 登记task、actor、lookup、cardId、disposition（provided/adopted/adapted/skipped）、reason；采用／变通另给candidate、quote、consequence。实际采用必须指向稿内原句与具体后果，不能将“提供过”当“用过”。原卡版本随记录保存。`arbitrate --spec FILE` 由总编剧登记target、audienceGoal、reason和cards（每项lookup/cardId/disposition），只作用于本场。作者承诺互斥用kind:author_conflict标needsAuthor，不自行解锁；技法卡取舍不写回公共知识库。
+
+## 局改与选稿提交
+
+revision请求包含：原request、target、intent:revision、candidate（或默认已选）、writerId、readerFeeling、problem、allowedLines，可选issueId。只有同一原主笔能返回；范围外改变拒绝。原候选mustKeep沿用，明确解锁需unlockQuotes、unlockUserQuote（含确切锁句）、unlockMessageRef。程序核字符范围和锁句，语义仍待既有复核。首稿及每次修稿保存，主笔不自行覆盖已选稿。
+
+同一issueId（未提供则按problem内容）返修轮次从实际候选链计算，不能靠手填literaryRound归零。同一文学问题超过一轮不自动选稿，保留两版交作者；硬错继续原正式规程。已有项目无法确认原主笔时明确缺项，不伪称同一主笔返修。
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" decide --spec /absolute/decision.json
+```
+
+```json
+{
+  "decisionId": "实际消息定位:本次场次选择",
+  "task": "/absolute/writer-task/record.json",
+  "candidate": "/absolute/writer-result/record.json",
+  "review": "/absolute/review/record.json",
+  "reason": "绑定原句与本场目的的总编剧理由"
+}
+```
+
+普通候选试戏可省review；正式候选或keyScene必须有审稿记录。needs_material和未解决hard问题不能选稿；纯审美分歧可由总编剧据本场目的保留。authorChoice可记录真实userQuote、messageRef、scope，scope必须是本target；它只表示该候选场的认可，不批准整季。带实际用卡记录的选择关联卡号与采用状态，只有明确作者选择才标creatorSelected。
+
+决定在项目锁内重新核对候选、审稿依赖、已选版本和正式写作门。先写恢复日志，再原子更新该target的候选指针；相同decisionId重试返回原回执，不重复提交。中断可恢复；若后来已有更新选择，旧重试返回superseded而不回滚。锁句、上游、批准材料或审稿前文变化后旧稿保留，拒绝覆盖。程序从不赋予approved状态；正式剧本仍用原批审/final/polish_guard与Word门提交。
+
+## 四组合与质量边界
+
+`ablation --spec FILE` 接收cells的W0R0/W0R1/W1R0/W1R1，分别对应writerCards、reviewerCards开关。每格提供writerTask、candidate、review及conditions（model、effort、wordBudget、toolsHash、generations、revisionRounds）。它核验真实task的卡开关、实际简报／事实相同、读者核证材料相同；同一W组的R对照必须使用相同冻结首稿；声明预算和模型条件也须一致。查卡记录按角色列出，禁卡任务调用lookup会拒绝。返回matchedDeclaredConditions，不是服务端模型或文学效果已证明。
+
+A/B/C、公平成本、匿名作者选择与八题门槛仍沿用creative_workflow.py；四组合报告只记qualityImproved:unproven和creatorChoice:pending，不自动切换默认。实际知识卡增益须有作者盲选及促成选择的原句。合成单测和模型自评只算工程／调试记录。
+
+
+## 作者认可已选稿
+
+用户说“认可这版”，request进入recognition并交总编剧核对，不再生成或返修正文。`recognize --spec FILE` 接收target、candidate、userQuote、messageRef、recognitionId，必须绑定当前已选候选的路径与hash；同ID相同输入只登记一次。它保留真实作者对该场的选择，不另写场次或批准整季。上游后来已变则needsRecheck:true，不能把这种认可当成隐式解锁或新版正式放行；已被新选择替代的旧版不能误挂在当前target上。
