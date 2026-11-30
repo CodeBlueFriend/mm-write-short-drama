@@ -351,3 +351,10 @@ python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" configure --enabled no
 request返回唯一角色派单；run可实际调用runner，也可result导入实际Agent返回。first-read后才能context／reviewer lookup，review只交带原句的意见；decide由总编剧一次选择场次候选，不写正稿或approved。revision回原writerId，明确锁句解锁要有原话和定位。所有字段、真实命令、卡开关四组合及恢复边界见 [中枢操作说明](../mm-write-short-drama/references/showrunner-operations.md)。
 
 项目根现提供drama-showrunner.toml、drama-writer.toml、drama-reviewer.toml；单装Skill需另复制所需配置到实际项目。Skill与showrunner直接角色共享决策说明，不互相重新启动。旧creative_workflow、workflow、审读、统计与Word命令保持兼容，中枢开关关闭后仍可读旧稿与回执。
+
+
+## 原创、改编、旧稿与作品切换
+
+多作品仍使用相同showrunner.py与角色配置，所有命令明确传作品目录。先按本作材料登记work，再request；原创和改编开发显式intent=development，接原source-intake与制作规格流程。陌生旧稿显式保存到本作、import-draft后可diagnosis，局部任务不强迫初始化整季。完整字段及命令见[多作品协议](../mm-write-short-drama/references/showrunner-operations.md#多作品与三类起点)。
+
+A→B→A切换时再次传A目录，status恢复本场选择；原workflow status读取已确认大纲与正式集进度。另一作品不能直接引用A的候选快照。方法、条件、例外与出处经作者明确同意跨剧复用，才能experience留提案再走知识入库。作品选择默认只在作品内生效。

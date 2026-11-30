@@ -6,6 +6,8 @@
 
 [安装技能](#安装与升级) · [先试一场](#先试一场) · [五书方法与来源](#五书方法与来源) · [命令行手册](docs/usage.md) · [v1.3 升级说明](docs/versions/v1.3.md) · [交流与反馈](#交流与反馈)
 
+源码Unreleased新增多作品入口：一句创意原创、给定原文改编、陌生旧稿诊断；按作品目录隔离材料并恢复选稿。见[操作协议](mm-write-short-drama/references/showrunner-operations.md#多作品与三类起点)和[增量实现](docs/showrunner-architecture.md#多作品增量修订文档落实)。工程隔离已测试，真实八题作者盲选仍待采集。
+
 ## 架构设计与使用说明
 
 [当前架构](docs/current-design.md) · [创作质量重构设计与验收](docs/creative-quality-refactor.md) · [当前可执行命令与人工协作](docs/usage.md)

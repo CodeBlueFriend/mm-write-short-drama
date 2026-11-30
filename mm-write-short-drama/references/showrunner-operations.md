@@ -120,3 +120,36 @@ A/B/C、公平成本、匿名作者选择与八题门槛仍沿用creative_workfl
 ## 作者认可已选稿
 
 用户说“认可这版”，request进入recognition并交总编剧核对，不再生成或返修正文。`recognize --spec FILE` 接收target、candidate、userQuote、messageRef、recognitionId，必须绑定当前已选候选的路径与hash；同ID相同输入只登记一次。它保留真实作者对该场的选择，不另写场次或批准整季。上游后来已变则needsRecheck:true，不能把这种认可当成隐式解锁或新版正式放行；已被新选择替代的旧版不能误挂在当前target上。
+
+
+## 多作品与三类起点
+
+所有命令显式传作品目录PROJECT；没有进程全局“当前作品”。A→B→A就是再次传A目录，`status --target`恢复该场选稿，正式批准进度仍读取原workflow状态。每部作品独立开关，角色和程序可以相同。
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" work --spec /absolute/work.json
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" import-draft --spec /absolute/import.json
+```
+
+work.json字段（按作者实际材料填写，不要求用户手填JSON）：
+
+```json
+{
+  "title": "当前作品名",
+  "start": "original",
+  "authorIntent": "本轮想完成的事与创作意图",
+  "genre": "本作题材或待定",
+  "audience": "本作观众或待定",
+  "sources": []
+}
+```
+
+start为original／adaptation／existing_draft。后两者必须提供本项目内的实际sources，例如`[{"path":"materials/source.md","kind":"original","start":1,"end":20}]`；原场／旧稿用kind=scene。选择所需行段，不把整本原著自动塞给主笔。外部素材先按用户提供的版本保存到本作，保留来源定位。work是编务上下文，不代替set-specs来源选择或任何正式批准。变更保存work-history并让旧任务过期，不覆盖原稿或已选指针。
+
+原创或改编开发request显式用`intent: development`，target可为本轮开发阶段名；总编剧根据启动等待点选择原有能力。要试写局部仍用trial。import.json为`{"path":"materials/draft.md","start":1,"end":20}`，返回本作草稿快照路径；可加真实writerId和存在于原文的mustKeep。未知原作者不填writerId，先诊断；明确承接写作后按新候选建立主笔身份，不能冒充原作者。diagnosis request的candidate填返回路径。拒绝直接引用另一作品快照，显式复制素材不继承其锁句、审批和偏好。
+
+主笔可见本作意图及当前任务原文；审稿首读不附作品档案，first-read后context才开放本作意图和素材。作品档案、素材和选稿都绑定任务版本，变更后须重新派单。旧项目无work档案仍能用原命令，新增档案会使之前未完成任务过期。
+
+明确跨剧复用时用`experience --spec FILE`保存提案，字段：target、当前candidate、quote（真实原句）、method、conditions、exceptions、scope=cross_work、confirmed=true、userQuote、messageRef。提案标记pending_knowledge_ingest，留在本作experience-proposals；按[知识入库](knowledge-base.md)核对方法与出处再入个人库，不自动发布本作事实。该字段记录调用方提供的授权证据，不能独立证明真实用户身份。
+
+跨作品工程测试见仓库tests/test_work_boundaries.py。真实八题留出须另留至少三部独立故事、不同题材、上述三个起点与A→B→A证据，逐题记录作者盲选及得失；合成角色结果不能算文学验收。

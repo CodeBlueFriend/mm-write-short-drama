@@ -17,9 +17,9 @@ import uuid
 import creative_workflow as creative
 
 HERE = Path(__file__).resolve().parent
-INTENTS = ('trial', 'diagnosis', 'revision', 'continuation', 'story_change', 'recognition')
+INTENTS = ('trial', 'diagnosis', 'revision', 'continuation', 'story_change', 'recognition', 'development')
 ROLES = {'trial': 'writer', 'revision': 'writer', 'continuation': 'writer',
-         'diagnosis': 'reviewer', 'story_change': 'showrunner', 'recognition':'showrunner'}
+         'diagnosis': 'reviewer', 'story_change': 'showrunner', 'recognition':'showrunner', 'development':'showrunner'}
 
 
 def read(path):
@@ -108,6 +108,71 @@ def checked_file(record, name):
     return data
 
 
+def work(project):
+    """Only this work's context; there is deliberately no process-global active work."""
+    path = home(project) / 'work.json'
+    return read(path) if path.exists() else None
+
+
+def set_work(project, spec):
+    require(spec, 'title', 'start', 'authorIntent', 'genre', 'audience')
+    if spec['start'] not in ('original', 'adaptation', 'existing_draft'):
+        raise ValueError('start must be original/adaptation/existing_draft')
+    refs = spec.get('sources', [])
+    if spec['start'] != 'original' and not refs:
+        raise ValueError('adaptation/existing_draft needs project-local source excerpts')
+    # Validate real material before recording an intake. Keep author material out of shared KB.
+    sources = [creative.source_excerpt(project, ref) for ref in refs]
+    with locked(project):
+        old = work(project)
+        payload = {k:spec[k] for k in ('title','start','authorIntent','genre','audience')}
+        payload['sources'] = refs
+        if old and old['profile'] == payload:
+            return old
+        record = receipt(project, 'work-history', dict(profile=payload, sources=sources,
+            workId=old['workId'] if old else uuid.uuid4().hex, productionApproval=False))
+        current = dict(read(record), receipt=str(record))
+        tmp = home(project) / 'work.tmp'
+        tmp.write_bytes(encoded(current)); tmp.replace(home(project)/'work.json')
+        return current
+
+
+def local_candidate(project, path):
+    path = Path(path).resolve()
+    path.relative_to((project / '.drama' / 'creative').resolve())
+    creative.snapshot_text(path)
+    return path
+
+
+def import_draft(project, spec):
+    """Explicit local import preserves a foreign draft without inheriting its work's state."""
+    require(spec, 'path')
+    ref = creative.source_excerpt(project, dict(spec, kind='scene'))
+    if any(q not in ref['text'] for q in spec.get('mustKeep', [])):
+        raise ValueError('imported locked quote must exist in source')
+    return creative.store(project/'.drama/creative', 'snapshots',
+        dict(stage='intake', sha256=sha(ref['text'].encode()), source=ref,
+             metadata={'writerId':spec.get('writerId'), 'mustKeep':spec.get('mustKeep',[])}),
+        {'text.md':ref['text'].encode()})
+
+
+def experience(project, spec):
+    """Prepare an authorized method proposal, never silently publish project facts."""
+    require(spec, 'target', 'method', 'conditions', 'exceptions', 'userQuote', 'messageRef')
+    if spec.get('scope') != 'cross_work' or spec.get('confirmed') is not True:
+        raise ValueError('explicit cross-work authorization required')
+    choice = selected(project, spec['target'])
+    if not choice or spec.get('candidate') != choice['candidate']:
+        raise ValueError('experience must cite the current selected candidate')
+    candidate = local_candidate(project, spec['candidate'])
+    require(spec, 'quote')
+    if spec['quote'] not in creative.snapshot_text(candidate).decode():
+        raise ValueError('experience needs a source quote')
+    return receipt(project, 'experience-proposals', dict(spec=spec, work=work(project),
+        sourceHash=sha(creative.snapshot_text(candidate)), status='pending_knowledge_ingest',
+        productionApproval=False))
+
+
 def infer(request):
     """Examples only: the coordinating model should pass explicit intent if ambiguous."""
     if any(x in request for x in ('只改', '两句', '局改', '局部返修')):
@@ -116,6 +181,8 @@ def infer(request):
         return 'diagnosis'
     if any(x in request for x in ('改结局', '结局改成', '整季结局')):
         return 'story_change'
+    if any(x in request for x in ('开发原创', '素材改编', '原创立项', '开发整季', '改编成短剧')):
+        return 'development'
     if any(x in request for x in ('续写', '续第', '接着写', '已确认的大纲')):
         return 'continuation'
     if any(x in request for x in ('认可这版','选这版','就这版','采纳这版')):
@@ -150,6 +217,7 @@ def binding(project, target, formal, extra=None):
     from workflow_lib import CONTEXT
     files = set([*CONTEXT, '.drama/workflow.json', '.drama/project-state.json'] if formal else ('locked-decisions.md', 'continuity/canon.yaml'))
     files.update(extra or [])
+    files.add('.drama/creative/hub/work.json')
     result = {}
     for relative in sorted(files):
         p = (project / relative).resolve()
@@ -194,7 +262,7 @@ def request_task(project, spec):
         before = spec.get('candidate') or (base.get('candidate') if base else None)
         if intent in ('revision', 'diagnosis', 'recognition') and not before:
             raise ValueError('candidate snapshot required')
-        candidate = creative.snapshot_text(before) if before else None
+        candidate = creative.snapshot_text(local_candidate(project, before)) if before else None
         if before and read(before).get('task'):
             origin=task_record(project,read(before)['task'])
             if origin['target']!=spec['target']: raise ValueError('candidate belongs to a different target')
@@ -216,12 +284,21 @@ def request_task(project, spec):
                 if any(q not in spec['unlockUserQuote'] for q in spec['unlockQuotes']):
                     raise ValueError('explicit unlock must name the exact locked quote')
         extra = set(spec.get('bindings', []))
+        current_work = work(project)
+        work_sources = []
+        if current_work:
+            for ref in current_work['profile']['sources']:
+                excerpt = creative.source_excerpt(project, ref)
+                work_sources.append(excerpt)
+                extra.add(str(Path(excerpt['path']).relative_to(project.resolve())))
         if role == 'writer':
             brief_spec = {k:v for k,v in spec.items() if k in (
                 'request','scene','stopAt','episode','facts','knowledge','mustKeep','freeSpace',
                 'intentionalUnknown','missingFacts','missingPreviousReason','sources','styleReference','character','sceneType')}
             inherited=read(before).get('mustKeep',read(before).get('metadata',{}).get('mustKeep',[])) if before else []
             brief_spec['mustKeep']=[q for q in dict.fromkeys([*inherited,*spec.get('mustKeep',[])]) if q not in (spec.get('unlockQuotes',[]) if intent=='revision' else [])]
+            if current_work and 'sources' not in brief_spec:
+                brief_spec['sources'] = current_work['profile']['sources']
             brief_spec.setdefault('scene', spec['target'])
             brief_spec.setdefault('stopAt', '本场结束')
             brief_spec['scope'] = 'formal' if formal else 'trial'
@@ -247,14 +324,20 @@ def request_task(project, spec):
             packet = ('观众首读：只读下列正文，记录值得保留的原句、首次失去兴趣或不懂的位置，以及人物何时换做法。允许建议保留，不改写正文。首读前不查卡，不看作者解释。\n'
                       + '\n'.join(audience) + '\n候选正文：\n' + visible).encode()
             brief = None
+        elif intent=='development':
+            packet = ('总编剧按当前作品材料开发。本轮只交探索或启动单；正式立项规格未齐时保存材料、列出等待项，按既有来源流程推进，不冒填人物、集数或批准。\n'+spec['request']+'\n'+json.dumps(work_sources,ensure_ascii=False)).encode()
+            brief = None
         elif intent=='recognition':
             packet=('核对本次用户认可的具体候选版本及范围，只记录该场认可，不生成正文或批准整季。\n'+spec['request']).encode()
             brief=None
         else:
             packet = ('总编剧先给影响分析与探索方案，不重写整季、不擅改已确认承诺。需作者批准对应版本再提交。\n'+spec['request']).encode()
             brief = None
+        if current_work and role != 'reviewer':
+            packet = ('当前作品（只在本作生效）：\n'+json.dumps(current_work['profile'],ensure_ascii=False)+'\n').encode()+packet
         version = binding(project, spec['target'], formal, extra)
         record = dict(specHash=spec_hash, requestId=request_id, spec=spec, intent=intent, role=role,
+                      workProfile=current_work['profile'] if current_work else None,
                       formal=formal, target=spec['target'], before=before,
                       beforeHash=sha(candidate) if candidate is not None else None,
                       brief=str(brief) if brief else None, binding=version,
@@ -280,7 +363,12 @@ def task_record(project, task):
 
 def fresh(project, task):
     r = task_record(project, task)
-    if binding(project,r['target'],r['formal'],r['binding']['files']) != r['binding']:
+    current = binding(project,r['target'],r['formal'],r['binding']['files'])
+    work_key = '.drama/creative/hub/work.json'
+    # Existing tasks without a work profile remain usable until a profile is registered.
+    if work_key not in r['binding']['files'] and current['files'].get(work_key) is None:
+        current['files'].pop(work_key, None)
+    if current != r['binding']:
         return False
     if r.get('before') and sha(creative.snapshot_text(r['before'])) != r['beforeHash']:
         return False
@@ -355,6 +443,10 @@ def context(project, task, reading):
     if not fresh(project,task): raise ValueError('stale reading context')
     # Deliberately exclude writer methods until reviewer has submitted their own opinion.
     allowed={k:r['spec'][k] for k in ('request','facts','knowledge','mustKeep','sources','verification') if k in r['spec']}
+    current_work = work(project)
+    if current_work:
+        allowed['work'] = current_work['profile']
+        allowed['workSources'] = [creative.source_excerpt(project, ref) for ref in current_work['profile']['sources']]
     return {'firstReadNotes':checked_file(reading,'notes.md').decode(), 'verification':allowed,
             'productionContext':r['binding']['files'], 'lookup':dict(program=str(HERE/'showrunner.py'),project=str(project),task=str(Path(task).resolve()),actor='reviewer',reading=str(Path(reading).resolve()),command='lookup'),
             'cardsEnabled':r['spec'].get('reviewerCards',True), 'writerMethods':'withheld until review completed'}
@@ -540,8 +632,8 @@ def ablation(project,spec):
             raise ValueError('ablation card switches do not match actual tasks')
         if not w.get('brief'):raise ValueError('writer brief provenance missing')
         creative.verify_brief(w['brief'])
-        briefs.append(read(w['brief'])['payload'])
-        verification_contexts.append({k:reviewer['spec'].get(k) for k in ('facts','knowledge','mustKeep','sources','verification','audienceSources')})
+        briefs.append(dict(payload=read(w['brief'])['payload'], work=w.get('workProfile')))
+        verification_contexts.append(dict(work=reviewer.get('workProfile'), **{k:reviewer['spec'].get(k) for k in ('facts','knowledge','mustKeep','sources','verification','audienceSources')}))
         group=label[:2]
         if group in frozen and frozen[group]!=sha(body):raise ValueError('reader card comparison must use the same frozen first draft')
         frozen[group]=sha(body)
@@ -569,7 +661,7 @@ def status(project,target):
     for p in (home(project)/'tasks').glob('*/record.json'):
         r=read(p)
         if r['target']==target:tasks.append(dict(task=str(p),role=r['role'],current=fresh(project,p)))
-    return {'enabled':enabled(project),'selected':selected(project,target),'tasks':tasks,
+    return {'enabled':enabled(project),'work':work(project),'selected':selected(project,target),'tasks':tasks,
             'productionApproval':False}
 
 
@@ -603,7 +695,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('project',type=Path)
     commands=p.add_subparsers(dest='command',required=True)
     c=commands.add_parser('configure');c.add_argument('--enabled',choices=('yes','no'),required=True)
-    for name in ('request','decide','method','arbitrate','ablation','recognize'):
+    for name in ('request','decide','method','arbitrate','ablation','recognize','work','import-draft','experience'):
         commands.add_parser(name).add_argument('--spec',type=Path,required=True)
     c=commands.add_parser('status');c.add_argument('--target',required=True)
     c=commands.add_parser('run');c.add_argument('--task',type=Path,required=True);c.add_argument('--runner',type=Path,required=True)
@@ -617,6 +709,9 @@ def main():
     try:
         cmd=args.command
         if cmd=='configure':out=configure(project,args.enabled=='yes')
+        elif cmd=='work':out=set_work(project,read(args.spec))
+        elif cmd=='import-draft':out=str(import_draft(project,read(args.spec)))
+        elif cmd=='experience':out=str(experience(project,read(args.spec)))
         elif cmd=='request':out=request_task(project,read(args.spec))
         elif cmd=='decide':out=decide(project,read(args.spec))
         elif cmd=='method':out=method_decision(project,read(args.spec))

@@ -24,6 +24,8 @@ description: 分阶段创建、改编、续写、审核和去 AI 味短剧剧本
 5. 按当前阶段读取资源，不要一次加载全部参考资料或全部原著。
 6. 优先读取项目启动单中的“个人知识库路径”，否则从当前工作区向上查找 `knowledge-base/`；按 [knowledge-base.md](references/knowledge-base.md) 检索个人卡与随技能提供的24张方法摘要，匹配任务的个人 active 卡优先。没有个人库时直接使用随包库，旧三张公开卡保留为兼容兜底。
 
+作品切换、原创／改编／旧稿起点与长期经验的作用域由 [总编剧入口](references/showrunner.md#作品边界与起点) 统一判断；示例人物、剧名和集数不作为新作默认值。
+
 ## 选择路线与资源
 
 - 正式项目：读取 [workflow.md](references/workflow.md)。新项目先读 [制作方式与规格](references/production-modes.md)，规格齐全后再读 [创作来源与故事底稿](references/source-intake.md)；恢复先运行 `scripts/workflow.py PROJECT status`，显示制作方式、创作来源、时长或集数中的当前等待点。试戏、局改和只审核按总编剧入口限定范围。
