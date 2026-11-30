@@ -4,7 +4,7 @@
 
 ## 先确认当前能用什么
 
-本页命令以已核对的 v1.3.0 为准。[最新架构](current-design.md) 与 [重构设计](creative-quality-refactor.md) 中的 writer-brief、自动阶段快照、偏好账及双稿调度尚未实现；不存在可照抄运行的新CLI参数。发布文档不会自动启用这些能力，默认模型和正式审核门保持现状。
+原生产命令保持v1.3.0接口；新增实验入口 `creative_workflow.py` 已实现，详见 [可执行生产流程](../mm-write-short-drama/references/production-workflow.md)。项目默认legacy，显式启用lightweight后使用按场简报和独立发稿；随时回退。快照、文学选稿、受限返修、偏好与匿名实验均有实际CLI。它们不替代正式批准，也不自动更换默认模型。
 
 | 你要做什么 | 当前操作 | 边界 |
 |---|---|---|
@@ -28,7 +28,7 @@
 本轮交稿范围：[只写这一场及停止位置]
 ```
 
-需要独立主笔时明确说“请委派 drama_writer，只交本场必要材料，正文原样返回”。具备新上下文能力时可进行干净写作对照；不具备时如实记录限制，不能把原线程中重新整理一份简报算成输入隔离。实际发送的完整内容和原始返回可由创作者保存在私有项目中；这属于人工留证，不是当前脚本自动生成的模型可见输入日志，无法取得的隐藏字段写未知。
+需要独立主笔时明确说“请委派 drama_writer，只交本场必要材料，正文原样返回”。具备新上下文能力时可进行干净写作对照；不具备时如实记录限制，不能把原线程中重新整理一份简报算成输入隔离。实际发送的完整内容和原始返回可由创作者保存在私有项目中；人工交接时这属于人工留证；使用dispatch时脚本保存真实发送的stdin和原始返回。两种方式均不能据此声称取得了隐藏系统消息或服务端实际模型，未知字段写unknown。
 
 ## 审稿、局改与人工选版
 
@@ -38,7 +38,7 @@
 
 人工比较时，两路拿同一事实、上场与创作者原话，匹配实际模型、推理档、字数、反馈轮数、生成次数和工具。比较上下文时固定指令，比较方法时固定上下文；双稿择优的成本不能与单稿直出混算。匿名后先问“明天花自己的钱拍，你选哪版？”，允许持平或都退，再圈原句说明理由。创作者意见、独立读者意见与硬错分开保存；标签映射单独保存，读者看过答案就不叫盲读。仅用户明确选定才记录项目偏好，后续反馈可替换；不把一次选择推广到其他项目。
 
-正式批量写作目前仍按已发布流程执行。规划中的普通过场一稿、关键场双稿与八个留出题门槛，详见重构设计，尚未自动接入生产入口。
+正式批量写作目前仍按已发布流程执行。普通过场一稿、关键场按需双稿由总编剧调度，blind检查输入声明条件与预算；gate核验留出门槛但不自动推广默认路线。真实创作者阅读结果仍需实际取得。
 
 ## 知识库命令
 
@@ -321,3 +321,15 @@ python3 ./mm-write-short-drama/scripts/validate_knowledge.py --kb ./mm-write-sho
 ```
 
 建议用 [测试提示集](test-prompts.md) 做触发、原创、改编、连续性陷阱、去 AI 味和技巧冲突回归测试。
+
+
+## 创作质量实验工具入口
+
+```bash
+python3 "$SKILL_DIR/scripts/creative_workflow.py" "$PROJECT" configure --route lightweight
+python3 "$SKILL_DIR/scripts/creative_workflow.py" "$PROJECT" brief --spec /absolute/project/scene-request.json
+python3 "$SKILL_DIR/scripts/creative_workflow.py" "$PROJECT" snapshot --stage draft --file /absolute/project/first-draft.md
+python3 "$SKILL_DIR/scripts/creative_workflow.py" "$PROJECT" configure --route legacy
+```
+
+brief、dispatch、editorial、revision、preference、preferences、blind、vote和gate的真实输入格式、来源限制、失败留证及验证边界见 [生产流程](../mm-write-short-drama/references/production-workflow.md)。批次管理包保持现有接口，不用它代替按场简报；人工交接示例仍可使用。以上记录全部留在项目私有`.drama/creative/`，不上传私稿或用户选择。

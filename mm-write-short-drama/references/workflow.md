@@ -118,3 +118,8 @@ python3 "$SKILL_DIR/scripts/init_project.py" "$PROJECT" --mode original \
 ## 当前版本的可执行门
 
 初始化生成 `.drama/workflow.json` 与 `.drama/production-specs.json`。新项目只有规格四项带真实回执齐全后才能进入底稿；旧字段不自动推断已选。treatment绑定规格；outline/batch/final和人工确认另绑定实际plan，定实际数不无故使底稿审读失效。`workflow.py PROJECT status` 恢复真实等待点并持久化失效。`review-pack → first-read → reveal-context → record-review` 依次用于 treatment、outline、batch、final，各会话有原文切块、读者笔记、实读覆盖与内容摘要。`report-template` 只产生空表。大纲 `confirm-outline` 只能转录真实用户决定；新版/旧版哈希不匹配时 `check-writing`、逐集迁移与正式导出都阻断。历史单集 `--blocking-issues` 保留兼容，但不再是批准依据。参考 [final-reading.md](final-reading.md) 完成审稿与退稿。
+
+
+## 创作质量实验入口
+
+项目可显式启用 [轻量主笔生产流程](production-workflow.md)。writer-brief先检查正式写作门，dispatch发送前再次检查；其快照、文学报告和偏好均不改变逐集批准或正式交付状态。旧管理上下文包继续供策划与事实二遍核查使用。默认路线不改，只有真实创作者选择和留出实验可供后续决策参考。
