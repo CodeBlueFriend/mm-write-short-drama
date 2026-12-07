@@ -220,3 +220,7 @@ python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" result \
 ```
 
 execution.json如实填mode、writerId与已知模型信息。此方式保存planInputEvidence=declared，是执行者声明已使用该输入；run --plan保存captured_stdin及实际输入文件，两者不可混称。实际模型和隐藏上下文仍未知则记unknown。旧result不传--plan保持兼容。
+
+
+关键场或formal任务的decide必须关联绑定同一被审版本的独立首读：independentDeclared=true且execution.mode为independent_agent或fresh_process；same_conversation/unknown记录可供诊断，不能通过此选稿门。程序核对的是执行者声明，serviceContextVerified仍可为false，不宣称验证了服务端隔离。审稿任务首读后的showrunner方法登记按任务reviewer职能绑定被审候选，不能借用另一主笔候选。
+关键场标记沿同target的候选链继承，局部返修省略keyScene或显式false均不会取消独立审稿要求。

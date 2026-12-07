@@ -122,6 +122,12 @@ class UnifiedBrainTests(unittest.TestCase):
         first=h.first_read(self.project,rt,b'fixture reading',dict(mode='same_conversation'))
         hit=h.lookup(self.project,rt,'showrunner','言语行动','dialogue',reading=first,limit=2)
         self.assertTrue(h.read(hit)['cards'])
+        method=dict(task=str(rt),actor='showrunner',lookup=str(hit),cardId=h.read(hit)['cards'][0]['id'],
+                    disposition='adapted',reason='首读后核证',candidate=str(candidate),quote='甲：先还给我。',
+                    consequence='确认这句话正争取对方行动')
+        self.assertTrue(h.method_decision(self.project,method).exists())
+        other=h.result(self.project,self.task(),'甲：先还给我。'.encode(),dict(writerId='fixture'))
+        with self.assertRaises(ValueError):h.method_decision(self.project,dict(method,candidate=str(other)))
         self.assertNotIn('统一编剧智能体',h.checked_file(rt,'input.txt').decode())
 
     def test_card_switches_disabled_hub_and_stale_context(self):

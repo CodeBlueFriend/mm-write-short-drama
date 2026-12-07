@@ -26,8 +26,9 @@ class HubTests(unittest.TestCase):
         task=task or self.task()
         return task,h.result(self.project,task,body.encode(),dict(mode='same_conversation',writerId='writer-fixture',actualModel='unknown'))
     def review(self,candidate,**overrides):
+        reading_mode=overrides.pop('reading_mode','same_conversation')
         task=self.task(request='只审核这一候选',intent='diagnosis',candidate=str(candidate))
-        first=h.first_read(self.project,task,'合成首读：看到师傅挪开凳子，愿意让徒弟试。'.encode(),dict(mode='same_conversation'))
+        first=h.first_read(self.project,task,'合成首读：看到师傅挪开凳子，愿意让徒弟试。'.encode(),dict(mode=reading_mode))
         spec=dict(reviewer='fixture',recommendation='preserve',keep='师傅把凳子挪开。',firstLoss='无',issues=[])
         spec.update(overrides)
         review=h.review(self.project,task,first,spec)
@@ -116,7 +117,14 @@ class HubTests(unittest.TestCase):
         task,candidate=self.draft(self.task(keyScene=True))
         with self.assertRaises(ValueError):h.decide(self.project,dict(task=str(task),candidate=str(candidate),reason='test',decisionId='one'))
         _,_,report=self.review(candidate)
+        with self.assertRaises(ValueError):h.decide(self.project,dict(task=str(task),candidate=str(candidate),review=str(report),reason='同会话不能替代独立首读',decisionId='one'))
+        _,_,report=self.review(candidate,reading_mode='independent_agent')
         h.decide(self.project,dict(task=str(task),candidate=str(candidate),review=str(report),reason='test',decisionId='one'))
+        revision=self.task(intent='revision',candidate=str(candidate),keyScene=False,writerId='writer-fixture',
+                           readerFeeling='fixture',problem='局部复检',allowedLines=[[3,3]])
+        self.assertTrue(h.read(revision)['keyScene'])
+        updated=h.result(self.project,revision,TEXT.encode(),dict(writerId='writer-fixture'))
+        with self.assertRaises(ValueError):h.decide(self.project,dict(task=str(revision),candidate=str(updated),reason='不能遗漏关键场门',decisionId='revision'))
         self.assertFalse((self.project/'episodes').exists())
     def test_hard_error_cannot_be_bypassed_by_selection(self):
         task,candidate=self.draft()
@@ -179,7 +187,7 @@ class HubTests(unittest.TestCase):
         self.assertFalse(r['taskCreated'])
         self.assertFalse((h.home(self.project)/'tasks').exists())
     def test_reviewed_selection_retry_is_idempotent(self):
-        task,candidate=self.draft(self.task(keyScene=True));_,_,report=self.review(candidate)
+        task,candidate=self.draft(self.task(keyScene=True));_,_,report=self.review(candidate,reading_mode='independent_agent')
         spec=dict(task=str(task),candidate=str(candidate),review=str(report),reason='test',decisionId='one')
         h.decide(self.project,spec);self.assertTrue(h.decide(self.project,spec)['reused'])
     def test_audience_change_at_commit_lock_is_detected(self):

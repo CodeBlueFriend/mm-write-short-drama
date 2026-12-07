@@ -277,6 +277,7 @@ def request_task(project, spec):
             origin=task_record(project,read(before)['task'])
             if origin['target']!=spec['target']: raise ValueError('candidate belongs to a different target')
             formal=formal or origin['formal']
+        key_scene=bool(spec.get('keyScene')) or bool(origin and (origin.get('keyScene') or origin['spec'].get('keyScene')))
         if intent == 'revision':
             require(spec, 'readerFeeling', 'problem')
             if not spec.get('allowedLines'):
@@ -355,7 +356,7 @@ def request_task(project, spec):
         record = dict(specHash=spec_hash, requestId=request_id, spec=spec, intent=intent, role=role,
                       executor=executor, brainMode=task_mode,
                       workProfile=current_work['profile'] if current_work else None,
-                      formal=formal, target=spec['target'], before=before,
+                      formal=formal, keyScene=key_scene, target=spec['target'], before=before,
                       beforeHash=sha(candidate) if candidate is not None else None,
                       brief=str(brief) if brief else None, binding=version,
                       lockedQuotes=brief_spec['mustKeep'] if role=='writer' else [],
@@ -542,7 +543,7 @@ def method_decision(project, spec):
         raise ValueError('unknown card/disposition')
     if spec['disposition'] in ('adopted','adapted'):
         require(spec,'candidate','quote','consequence')
-        if spec['actor']=='reviewer':
+        if r['role']=='reviewer':
             if Path(spec['candidate']).resolve()!=Path(r['before']).resolve(): raise ValueError('method refers to a different reviewed candidate')
         else:
             owned(project,spec['candidate']);candidate=read(spec['candidate'])
@@ -551,6 +552,12 @@ def method_decision(project, spec):
         if spec['quote'] not in creative.snapshot_text(spec['candidate']).decode():
             raise ValueError('method use must identify actual changed draft text')
     return receipt(project,'methods',dict(spec,card=cards[0],creatorSelected=False,productionApproval=False))
+
+
+def independent_review(project, report):
+    reading=reading_for(project,report['task'],report['reading'])
+    if not reading.get('independentDeclared') or reading.get('execution',{}).get('mode') not in ('independent_agent','fresh_process'):
+        raise ValueError('formal/key scene requires an independently declared first read; same-conversation notes remain diagnostic only')
 
 
 def decide(project, spec):
@@ -563,7 +570,7 @@ def decide(project, spec):
     if data.get('task')!=str(Path(task).resolve()) or data.get('status')!='complete' or data.get('role')!='writer':
         raise ValueError('candidate is not a completed writer result for this task')
     review_path=spec.get('review')
-    needs_review=r['formal'] or r['spec'].get('keyScene',False)
+    needs_review=r['formal'] or r.get('keyScene',r['spec'].get('keyScene',False))
     if needs_review and not review_path: raise ValueError('review agent still pending')
     if review_path:
         owned(project,review_path); report=read(review_path)
@@ -573,6 +580,7 @@ def decide(project, spec):
         if report['report']['recommendation']=='needs_material': raise ValueError('review is waiting for material')
         if any(i['kind']=='hard' for i in report['report'].get('issues', [])):
             raise ValueError('unresolved hard issues cannot be accepted by literary selection')
+        if needs_review: independent_review(project,report)
     if r['intent']=='revision' and r.get('literaryRound',0)>1 and not spec.get('authorChoice'):
         raise ValueError('one literary revision round exhausted; retain both and ask creator')
     if spec.get('authorChoice'):
@@ -592,6 +600,7 @@ def decide(project, spec):
             if not enabled(project): raise ValueError('hub is disabled; saved candidate remains readable')
             if not fresh(project,task): raise ValueError('saved decision is stale; candidate retained')
             if review_path and not fresh(project,report['task']): raise ValueError('review inputs changed')
+            if needs_review: independent_review(project,report)
             if r['formal']: writing_guard(project)
             selection.parent.mkdir(parents=True,exist_ok=True)
             tmp=selection.with_name('.'+uuid.uuid4().hex+'.tmp');tmp.write_bytes(encoded(old));tmp.replace(selection)
@@ -599,6 +608,7 @@ def decide(project, spec):
         if not enabled(project): raise ValueError('hub is disabled; candidate remains readable')
         if not fresh(project,task): raise ValueError('stale candidate; keep it, rebase affected scope')
         if review_path and not fresh(project,report['task']): raise ValueError('review inputs changed')
+        if needs_review: independent_review(project,report)
         if r['formal']: writing_guard(project)
         previous=selected(project,r['target'])
         methods=[]
