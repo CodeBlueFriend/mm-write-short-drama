@@ -195,13 +195,22 @@ def enabled(project):
     return path.exists() and read(path).get('enabled') is True
 
 
-def configure(project, flag):
+def configure(project, flag, mode=None):
     with locked(project):
         p = home(project) / 'config.json'
+        previous = read(p) if p.exists() else None
+        mode = mode or (previous.get('mode', 'delegated') if previous else 'unified')
+        if mode not in ('unified', 'delegated'):
+            raise ValueError('mode must be unified/delegated')
         temp = p.with_name('config.tmp')
-        temp.write_bytes(encoded({'enabled': flag, 'modelChanged': False}))
+        temp.write_bytes(encoded({'enabled': flag, 'mode': mode, 'modelChanged': False}))
         temp.replace(p)
-    return {'enabled': flag, 'legacyCommandsAvailable': True}
+    return {'enabled': flag, 'mode': mode, 'legacyCommandsAvailable': True}
+
+
+def brain_mode(project):
+    p = home(project) / 'config.json'
+    return read(p).get('mode', 'delegated') if p.exists() else 'delegated'
 
 
 def selected_path(project, target):
@@ -257,12 +266,13 @@ def request_task(project, spec):
             if old['specHash'] != spec_hash:
                 raise ValueError('requestId already used with different input')
             checked_file(task, 'input.txt')
-            return {'task': str(task), 'role': old['role'], 'reused': True}
+            return {'task': str(task), 'role': old['role'], 'executor':old.get('executor'), 'reused': True}
         base = selected(project, spec['target'])
         before = spec.get('candidate') or (base.get('candidate') if base else None)
         if intent in ('revision', 'diagnosis', 'recognition') and not before:
             raise ValueError('candidate snapshot required')
         candidate = creative.snapshot_text(local_candidate(project, before)) if before else None
+        origin = None
         if before and read(before).get('task'):
             origin=task_record(project,read(before)['task'])
             if origin['target']!=spec['target']: raise ValueError('candidate belongs to a different target')
@@ -335,8 +345,15 @@ def request_task(project, spec):
             brief = None
         if current_work and role != 'reviewer':
             packet = ('当前作品（只在本作生效）：\n'+json.dumps(current_work['profile'],ensure_ascii=False)+'\n').encode()+packet
+        task_mode = origin.get('brainMode','delegated') if intent=='revision' and origin else brain_mode(project)
+        executor = 'drama_reviewer' if role == 'reviewer' else ('drama_showrunner' if task_mode=='unified' or role=='showrunner' else 'drama_writer')
+        if intent=='revision' and origin and origin.get('executor'):
+            executor=origin['executor']
+        if task_mode=='unified' and role!='reviewer':
+            packet = ('你是统一编剧智能体，本轮执行'+role+'职能。结合当前作品和按需检索的方法自主判断；知识卡是可取舍的参考材料，不能代替作者意图、锁句和事实。写作时只返回候选正文，创作思考另存plan；不得把同会话自读冒充独立首读。\n').encode()+packet
         version = binding(project, spec['target'], formal, extra)
         record = dict(specHash=spec_hash, requestId=request_id, spec=spec, intent=intent, role=role,
+                      executor=executor, brainMode=task_mode,
                       workProfile=current_work['profile'] if current_work else None,
                       formal=formal, target=spec['target'], before=before,
                       beforeHash=sha(candidate) if candidate is not None else None,
@@ -351,7 +368,7 @@ def request_task(project, spec):
         (temp/'record.json').write_bytes(encoded(record))
         directory.parent.mkdir(parents=True,exist_ok=True)
         temp.rename(directory)
-    return {'task': str(task), 'role': role, 'intent': intent, 'reused': False}
+    return {'task': str(task), 'role': role, 'executor':executor, 'intent': intent, 'reused': False}
 
 
 def task_record(project, task):
@@ -380,8 +397,13 @@ def fresh(project, task):
     return True
 
 
-def result(project, task, body, execution, status='complete'):
+def result(project, task, body, execution, status='complete', plan=None):
     r = task_record(project,task)
+    if plan:
+        from unified_brain import plan_input
+        payload=plan_input(project,task,plan)
+        execution=dict(execution,brainPlan=str(Path(plan).resolve()),planInputHash=sha(payload),
+                       planInputEvidence='declared')
     if status not in ('complete','needs_material','failed'):
         raise ValueError('result status must be complete/needs_material/failed')
     if r['role']=='writer' and status=='complete':
@@ -477,20 +499,37 @@ def review(project, task, reading, report):
         candidate=r['before'],candidateHash=r['beforeHash'],report=report,productionApproval=False))
 
 
-def lookup(project, task, actor, query, stage, kb=None, reading=None):
+def lookup(project, task, actor, query, stage, kb=None, reading=None, genre=None, production_mode=None, limit=None):
     r=task_record(project,task)
-    if actor!=r['role'] or actor not in ('writer','reviewer'):
+    if not enabled(project) or not fresh(project,task):
+        raise ValueError('lookup needs an enabled hub and current task')
+    if actor!='showrunner' and (actor!=r['role'] or actor not in ('writer','reviewer')):
         raise ValueError('lookup belongs to the assigned role')
-    if not r['spec'].get(actor+'Cards', True): raise ValueError('cards disabled for this experimental cell')
-    if actor=='reviewer':
+    card_actor = r['role'] if actor=='showrunner' else actor
+    if not r['spec'].get(card_actor+'Cards', True): raise ValueError('cards disabled for this experimental cell')
+    if r['role']=='reviewer':
         if not reading: raise ValueError('reviewer must finish first read before lookup')
         reading_for(project,task,reading)
     argv=[sys.executable,str(HERE/'search_knowledge.py'),query,'--stage',stage,'--format','json']
     if kb: argv += ['--kb',str(Path(kb).resolve())]
+    if genre: argv += ['--genre',genre]
+    if production_mode: argv += ['--production-mode',production_mode]
+    if limit is not None:
+        if type(limit) is not int or not 1 <= limit <= 8: raise ValueError('lookup limit must be 1..8')
+        argv += ['--limit',str(limit)]
     completed=subprocess.run(argv,cwd=project,capture_output=True,text=True,check=True)
     cards=json.loads(completed.stdout)
+    from knowledge_lib import CARD_RE
+    for card in cards:
+        raw=Path(card['_path']).read_bytes()
+        match=CARD_RE.search(raw.decode('utf-8-sig'))
+        if not match: raise ValueError('card changed during retrieval; retry lookup')
+        current_card=json.loads(match.group(1))
+        if any(card.get(k)!=v for k,v in current_card.items()):
+            raise ValueError('card changed during retrieval; retry lookup')
+        card['_card_sha256']=sha(raw)
     return receipt(project,'lookups',dict(task=str(Path(task).resolve()),actor=actor,query=query,stage=stage,
-        cards=cards,reading=str(reading) if reading else None,productionApproval=False))
+        genre=genre,productionMode=production_mode,cards=cards,reading=str(reading) if reading else None,productionApproval=False))
 
 
 def method_decision(project, spec):
@@ -661,11 +700,11 @@ def status(project,target):
     for p in (home(project)/'tasks').glob('*/record.json'):
         r=read(p)
         if r['target']==target:tasks.append(dict(task=str(p),role=r['role'],current=fresh(project,p)))
-    return {'enabled':enabled(project),'work':work(project),'selected':selected(project,target),'tasks':tasks,
+    return {'enabled':enabled(project),'mode':brain_mode(project),'work':work(project),'selected':selected(project,target),'tasks':tasks,
             'productionApproval':False}
 
 
-def execute(project,task,runner):
+def execute(project,task,runner,plan=None):
     if not enabled(project):raise ValueError('hub is disabled; no new role invocation')
     r=task_record(project,task)
     if not fresh(project,task):raise ValueError('task is stale before dispatch')
@@ -673,7 +712,12 @@ def execute(project,task,runner):
     argv=runner.get('argv')
     if not isinstance(argv,list) or not argv or not all(isinstance(a,str) for a in argv):raise ValueError('argv required')
     if any(a in ('resume','fork','--last') for a in argv):raise ValueError('cannot reuse a prior session')
-    payload=checked_file(task,'input.txt'); start=time.monotonic()
+    if plan:
+        from unified_brain import plan_input
+        payload=plan_input(project,task,plan)
+    else:
+        payload=checked_file(task,'input.txt')
+    start=time.monotonic()
     with tempfile.TemporaryDirectory(prefix='drama-role-') as directory:
         try:
             process=subprocess.run(argv,input=payload,capture_output=True,cwd=directory,timeout=runner.get('timeoutSeconds',300))
@@ -681,8 +725,10 @@ def execute(project,task,runner):
             process=subprocess.CompletedProcess(argv,124,e.stdout or b'',e.stderr or b'role timed out')
     execution=dict(mode='fresh_process',actualModel='unknown',model=runner.get('model','unknown'),
         effort=runner.get('effort','unknown'),writerId=runner.get('writerId','runner:'+sha(encoded(argv))),
+        brainPlan=str(Path(plan).resolve()) if plan else None,
+        planInputHash=sha(payload) if plan else None,planInputEvidence='captured_stdin' if plan else None,
         elapsedSeconds=time.monotonic()-start,exitCode=process.returncode,serviceContextVerified=False)
-    call=receipt(project,'calls',dict(task=str(Path(task).resolve()),runner=runner,execution=execution),
+    call=receipt(project,'calls',dict(task=str(Path(task).resolve()),plan=str(Path(plan).resolve()) if plan else None,runner=runner,execution=execution),
         {'input.txt':payload,'stdout.txt':process.stdout,'stderr.txt':process.stderr})
     if r['role']=='reviewer' and process.returncode==0:
         output=first_read(project,task,process.stdout,execution)
@@ -695,20 +741,27 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('project',type=Path)
     commands=p.add_subparsers(dest='command',required=True)
     c=commands.add_parser('configure');c.add_argument('--enabled',choices=('yes','no'),required=True)
+    c.add_argument('--mode',choices=('unified','delegated'))
     for name in ('request','decide','method','arbitrate','ablation','recognize','work','import-draft','experience'):
         commands.add_parser(name).add_argument('--spec',type=Path,required=True)
     c=commands.add_parser('status');c.add_argument('--target',required=True)
-    c=commands.add_parser('run');c.add_argument('--task',type=Path,required=True);c.add_argument('--runner',type=Path,required=True)
+    commands.add_parser('plan').add_argument('--spec',type=Path,required=True)
+    c=commands.add_parser('run');c.add_argument('--task',type=Path,required=True);c.add_argument('--runner',type=Path,required=True);c.add_argument('--plan',type=Path)
     for name in ('result','first-read'):
         c=commands.add_parser(name);c.add_argument('--task',type=Path,required=True);c.add_argument('--file',type=Path,required=True);c.add_argument('--execution',type=Path,required=True)
-        if name=='result':c.add_argument('--status',choices=('complete','needs_material','failed'),default='complete')
+        if name=='result':
+            c.add_argument('--status',choices=('complete','needs_material','failed'),default='complete')
+            c.add_argument('--plan',type=Path)
     c=commands.add_parser('context');c.add_argument('--task',type=Path,required=True);c.add_argument('--reading',type=Path,required=True)
     c=commands.add_parser('review');c.add_argument('--task',type=Path,required=True);c.add_argument('--reading',type=Path,required=True);c.add_argument('--report',type=Path,required=True)
-    c=commands.add_parser('lookup');c.add_argument('--task',type=Path,required=True);c.add_argument('--actor',choices=('writer','reviewer'),required=True);c.add_argument('--query',required=True);c.add_argument('--stage',required=True);c.add_argument('--kb',type=Path);c.add_argument('--reading',type=Path)
+    c=commands.add_parser('lookup');c.add_argument('--task',type=Path,required=True);c.add_argument('--actor',choices=('writer','reviewer','showrunner'),required=True);c.add_argument('--query',required=True);c.add_argument('--stage',required=True);c.add_argument('--kb',type=Path);c.add_argument('--reading',type=Path);c.add_argument('--genre');c.add_argument('--production-mode');c.add_argument('--limit',type=int)
     args=p.parse_args();project=args.project.resolve()
     try:
         cmd=args.command
-        if cmd=='configure':out=configure(project,args.enabled=='yes')
+        if cmd=='configure':out=configure(project,args.enabled=='yes',args.mode)
+        elif cmd=='plan':
+            from unified_brain import compose
+            out=str(compose(project,read(args.spec)))
         elif cmd=='work':out=set_work(project,read(args.spec))
         elif cmd=='import-draft':out=str(import_draft(project,read(args.spec)))
         elif cmd=='experience':out=str(experience(project,read(args.spec)))
@@ -719,12 +772,13 @@ def main():
         elif cmd=='ablation':out=ablation(project,read(args.spec))
         elif cmd=='recognize':out=recognize(project,read(args.spec))
         elif cmd=='status':out=status(project,args.target)
-        elif cmd=='run':out=execute(project,args.task,read(args.runner))
-        elif cmd=='result':out=str(result(project,args.task,args.file.read_bytes(),read(args.execution),args.status))
+        elif cmd=='run':out=execute(project,args.task,read(args.runner),args.plan)
+        elif cmd=='result':out=str(result(project,args.task,args.file.read_bytes(),read(args.execution),args.status,args.plan))
         elif cmd=='first-read':out=str(first_read(project,args.task,args.file.read_bytes(),read(args.execution)))
         elif cmd=='context':out=context(project,args.task,args.reading)
         elif cmd=='review':out=str(review(project,args.task,args.reading,read(args.report)))
-        elif cmd=='lookup':out=str(lookup(project,args.task,args.actor,args.query,args.stage,args.kb,args.reading))
+        elif cmd=='lookup':out=str(lookup(project,args.task,args.actor,args.query,args.stage,args.kb,args.reading,args.genre,args.production_mode,args.limit))
+        if isinstance(out,Path): out=str(out)
         print(json.dumps(out,ensure_ascii=False,indent=2));return 0
     except (ValueError,OSError,KeyError,TypeError,subprocess.CalledProcessError) as e:
         print(f'Showrunner error: {e}',file=sys.stderr);return 2

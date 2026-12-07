@@ -8,6 +8,8 @@
 
 源码Unreleased新增多作品入口：一句创意原创、给定原文改编、陌生旧稿诊断；按作品目录隔离材料并恢复选稿。见[操作协议](mm-write-short-drama/references/showrunner-operations.md#多作品与三类起点)和[增量实现](docs/showrunner-architecture.md#多作品增量修订文档落实)。工程隔离已测试，真实八题作者盲选仍待采集。
 
+Unreleased提供[统一编剧智能体](docs/unified-brain-plan.md)：同一中枢按具体困难查卡、判断条件和例外、形成创作方案并直接写作或按需委派。方案可绑定实际执行输入；独立首读与正式批准门保留。统一架构的文学收益仍需真实作者盲选验证。
+
 ## 架构设计与使用说明
 
 [当前架构](docs/current-design.md) · [创作质量重构设计与验收](docs/creative-quality-refactor.md) · [当前可执行命令与人工协作](docs/usage.md)

@@ -153,3 +153,70 @@ start为original／adaptation／existing_draft。后两者必须提供本项目�
 明确跨剧复用时用`experience --spec FILE`保存提案，字段：target、当前candidate、quote（真实原句）、method、conditions、exceptions、scope=cross_work、confirmed=true、userQuote、messageRef。提案标记pending_knowledge_ingest，留在本作experience-proposals；按[知识入库](knowledge-base.md)核对方法与出处再入个人库，不自动发布本作事实。该字段记录调用方提供的授权证据，不能独立证明真实用户身份。
 
 跨作品工程测试见仓库tests/test_work_boundaries.py。真实八题留出须另留至少三部独立故事、不同题材、上述三个起点与A→B→A证据，逐题记录作者盲选及得失；合成角色结果不能算文学验收。
+
+## 统一智能体与知识方案
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" configure --enabled yes --mode unified
+# 回到委派执行；不改变既有任务输入和角色模型配置：
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" configure --enabled yes --mode delegated
+```
+
+新建配置默认unified；旧配置没有mode时为delegated，未传mode更新开关不会改变旧模式。request仍返回校验职能role，并增加建议执行者executor：unified下writer/showrunner由drama_showrunner执行，reviewer仍为drama_reviewer。delegated下writer由drama_writer执行。旧任务重试读取原冻结包，不因切换mode重写；返修沿原候选的执行者与模式，避免切换配置后换掉原主笔。CLI提供任务包与runner适配，executor不是已经调用模型的证明；Codex会话按角色实际执行，外部runner由调用方提供。
+
+统一智能体依据具体困难检索，通常先取少量方法；题材和制作筛选可选，填写当前任务实际值，不把“待定”当过滤枚举：
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" lookup \
+  --task /absolute/task/record.json --actor showrunner \
+  --query "对话没有争取具体回应" --stage dialogue --limit 3
+# 可加 --genre 当前题材 --production-mode live_action 或 ai_drama
+```
+
+返回lookup记录路径，内容含实际active卡、来源、条件、例外和卡文件哈希。中枢不再只负责派单，可自己据此构思和写作；审稿任务的中枢lookup也须first-read后提供--reading。writerCards/reviewerCards禁用时中枢不能绕过实验开关。旧writer/reviewer查卡保持兼容。
+
+模型读完卡后创建plan.json（以下ID和路径须替换为实际lookup返回，不可照抄示例），同一任务的多次lookup可列多个路径：
+
+```json
+{
+  "task": "/absolute/task/record.json",
+  "problem": "本场人物一直解释，没有向对方争取行动",
+  "strategy": "让双方通过一个物件的借还改变做法",
+  "expectedEffect": "观众从动作看出关系变化",
+  "lookups": ["/absolute/lookup/record.json"],
+  "choices": [
+    {
+      "cardId": "替换为真实卡ID",
+      "disposition": "adapted",
+      "reason": "只用这一项解决本场问题",
+      "appliesBecause": "本场对话正在试图让对方留下",
+      "exceptionCheck": "已核对该卡实际例外，本场不需要故意空话",
+      "action": "把一段解释改成一次具体请求和拒绝"
+    }
+  ]
+}
+```
+
+每张检索到的卡记录adopted/adapted/skipped及reason；采用/变通另需appliesBecause、exceptionCheck和action。允许全跳过。无须用卡时lookups与choices均为空，增加noCardReason。字段完整只证明留下了决定，不证明模型判断合理；不要伪填模板。
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" plan --spec /absolute/plan.json
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" run \
+  --task /absolute/task/record.json --runner /absolute/runner.json \
+  --plan /absolute/brain-plan/record.json
+```
+
+plan返回不可变brain-plans记录路径，其同目录input.txt含原任务、创作策略与采用/变通的完整卡；跳过卡留在编务记录，不灌入执行输入。run --plan发送该输入并留证，执行前复核任务/卡/输入版本。卡改动、停用、错任务或跨作品均拒绝；不自动用新卡覆盖旧方案。runner协议与原run相同；只有会话工具时按该input.txt实际执行角色、如实用result存档，不能伪造子进程调用。单纯run不附plan仍支持零卡原题执行。
+
+plan的actualUse=unverified、creatorSelected=false。成稿后如方法确实起作用，可沿用method，actor填showrunner、lookup填原中枢lookup，并引用本任务候选原句与具体后果；模型此项说明仍需审读核对。独立审稿首读不附plan。随后decide只选候选，authorChoice须实际用户证据，正式批准门保持原程序。
+
+
+当前会话直接按plan输入写作时，可用下列命令核对方案与输入哈希后导入：
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" result \
+  --task /absolute/task/record.json --file /absolute/candidate.md \
+  --execution /absolute/execution.json --plan /absolute/brain-plan/record.json
+```
+
+execution.json如实填mode、writerId与已知模型信息。此方式保存planInputEvidence=declared，是执行者声明已使用该输入；run --plan保存captured_stdin及实际输入文件，两者不可混称。实际模型和隐藏上下文仍未知则记unknown。旧result不传--plan保持兼容。

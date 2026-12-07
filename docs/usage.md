@@ -358,3 +358,8 @@ request返回唯一角色派单；run可实际调用runner，也可result导入�
 多作品仍使用相同showrunner.py与角色配置，所有命令明确传作品目录。先按本作材料登记work，再request；原创和改编开发显式intent=development，接原source-intake与制作规格流程。陌生旧稿显式保存到本作、import-draft后可diagnosis，局部任务不强迫初始化整季。完整字段及命令见[多作品协议](../mm-write-short-drama/references/showrunner-operations.md#多作品与三类起点)。
 
 A→B→A切换时再次传A目录，status恢复本场选择；原workflow status读取已确认大纲与正式集进度。另一作品不能直接引用A的候选快照。方法、条件、例外与出处经作者明确同意跨剧复用，才能experience留提案再走知识入库。作品选择默认只在作品内生效。
+
+
+## 统一编剧智能体
+
+使用`configure --enabled yes --mode unified`由同一drama_showrunner负责普通场构思和写作，需委派时用delegated。中枢`lookup --actor showrunner`取得实际卡，再用plan记录适用性和例外，`run --plan`将选择与原题合成实际输入；卡变更须重查重判。旧入口继续可用。详见[完整命令与字段](../mm-write-short-drama/references/showrunner-operations.md#统一智能体与知识方案)及[能力检查与修改方案](unified-brain-plan.md)。

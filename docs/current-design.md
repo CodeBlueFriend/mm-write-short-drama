@@ -2,6 +2,10 @@
 
 本文对应2026-11-19发布的 v1.3.0 正式版，`VERSION` 与插件 manifest 均为 `1.3.0`。历史设计见 [v1.1知识库设计](knowledge-base-design-v1.1.md)。
 
+## 2026-12-08 统一编剧智能体
+
+能力检查与修改方案见[统一智能体方案](unified-brain-plan.md)。新增unified执行模式、中枢直接查卡及plan→实际执行输入接线；知识取舍由同一编剧智能体负责，普通场可直接写、按需委派。保留匿名独立首读、作品隔离、原卡和正式批准门，模型服务仍由会话或实际runner提供。操作见[统一智能体协议](../mm-write-short-drama/references/showrunner-operations.md#统一智能体与知识方案)。
+
 ## 2026-11-30 多作品边界与三类起点
 
 按修订设计开发作品档案、原创／改编开发派单、本作旧稿导入和明确授权的跨作经验提案。任务绑定作品材料版本，拒绝跨作品候选；首读后才揭示作品档案。A→B→A通过显式项目路径恢复各自选稿，正式确认仍走原服务。开发细节与待验文学指标见[中枢架构](showrunner-architecture.md#多作品增量修订文档落实)，操作见[多作品入口](../mm-write-short-drama/references/showrunner-operations.md#多作品与三类起点)。
