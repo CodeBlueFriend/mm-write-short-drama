@@ -317,7 +317,6 @@ def request_task(project, spec):
             writer_input = creative.verify_brief(brief)
             extra.update(str(Path(s['path']).relative_to(project.resolve())) for s in read(brief)['payload']['sources'])
             instruction = '你是本候选唯一主笔，返回候选正文，不写正稿或批准状态。不自行选下一阶段。可按具体困难主动查卡，方法可采用、变通或跳过。\n'
-            instruction += ('按需查卡编务接口（不得读取任务record里的管理信息）：'+json.dumps(dict(program=str(HERE/'showrunner.py'),project=str(project),task=str(task),actor='writer',command='lookup'),ensure_ascii=False)+'\n')
             if not spec.get('writerCards',True): instruction += '本实验禁用主笔方法卡，直接依据原题与事实写作。\n'
             if intent == 'revision':
                 instruction += ('局部返修，未授权的原行逐字保留。保留亮点；只解决指定问题。\n本次明确解锁原句：'+json.dumps(spec.get('unlockQuotes',[]),ensure_ascii=False)+'\n' +
@@ -350,6 +349,11 @@ def request_task(project, spec):
         executor = 'drama_reviewer' if role == 'reviewer' else ('drama_showrunner' if task_mode=='unified' or role=='showrunner' else 'drama_writer')
         if intent=='revision' and origin and origin.get('executor'):
             executor=origin['executor']
+        if role == 'writer' and spec.get('writerCards', True):
+            actor = 'showrunner' if executor == 'drama_showrunner' else 'writer'
+            access = card_interface(project, task, actor)
+            packet = ('按需查卡编务接口（不得读取任务record里的管理信息）：'
+                      + json.dumps(access, ensure_ascii=False) + '\n').encode() + packet
         if task_mode=='unified' and role!='reviewer':
             packet = ('你是统一编剧智能体，本轮执行'+role+'职能。结合当前作品和按需检索的方法自主判断；知识卡是可取舍的参考材料，不能代替作者意图、锁句和事实。写作时只返回候选正文，创作思考另存plan；不得把同会话自读冒充独立首读。\n').encode()+packet
         version = binding(project, spec['target'], formal, extra)
@@ -471,7 +475,7 @@ def context(project, task, reading):
         allowed['work'] = current_work['profile']
         allowed['workSources'] = [creative.source_excerpt(project, ref) for ref in current_work['profile']['sources']]
     return {'firstReadNotes':checked_file(reading,'notes.md').decode(), 'verification':allowed,
-            'productionContext':r['binding']['files'], 'lookup':dict(program=str(HERE/'showrunner.py'),project=str(project),task=str(Path(task).resolve()),actor='reviewer',reading=str(Path(reading).resolve()),command='lookup'),
+            'productionContext':r['binding']['files'], 'lookup':card_interface(project,task,'reviewer',reading),
             'cardsEnabled':r['spec'].get('reviewerCards',True), 'writerMethods':'withheld until review completed'}
 
 
@@ -500,7 +504,18 @@ def review(project, task, reading, report):
         candidate=r['before'],candidateHash=r['beforeHash'],report=report,productionApproval=False))
 
 
-def lookup(project, task, actor, query, stage, kb=None, reading=None, genre=None, production_mode=None, limit=None):
+def card_interface(project, task, actor, reading=None):
+    access = dict(program=str(HERE/'showrunner.py'), project=str(project),
+                  task=str(Path(task).resolve()), actor=actor, command='lookup',
+                  discovery='catalog --stage STAGE [--query QUESTION]',
+                  expand='select --catalog MENU --card-id ID',
+                  guidance='按本场困难浏览摘要，再选读适用原卡。可跳过，已知关键词可直接 lookup。')
+    if reading:
+        access['reading'] = str(Path(reading).resolve())
+    return access
+
+
+def lookup_access(project, task, actor, reading):
     r=task_record(project,task)
     if not enabled(project) or not fresh(project,task):
         raise ValueError('lookup needs an enabled hub and current task')
@@ -511,6 +526,10 @@ def lookup(project, task, actor, query, stage, kb=None, reading=None, genre=None
     if r['role']=='reviewer':
         if not reading: raise ValueError('reviewer must finish first read before lookup')
         reading_for(project,task,reading)
+
+
+def lookup(project, task, actor, query, stage, kb=None, reading=None, genre=None, production_mode=None, limit=None):
+    lookup_access(project, task, actor, reading)
     argv=[sys.executable,str(HERE/'search_knowledge.py'),query,'--stage',stage,'--format','json']
     if kb: argv += ['--kb',str(Path(kb).resolve())]
     if genre: argv += ['--genre',genre]
@@ -764,6 +783,20 @@ def main():
             c.add_argument('--plan',type=Path)
     c=commands.add_parser('context');c.add_argument('--task',type=Path,required=True);c.add_argument('--reading',type=Path,required=True)
     c=commands.add_parser('review');c.add_argument('--task',type=Path,required=True);c.add_argument('--reading',type=Path,required=True);c.add_argument('--report',type=Path,required=True)
+    c=commands.add_parser('catalog')
+    c.add_argument('--task', type=Path, required=True)
+    c.add_argument('--actor', choices=('writer','reviewer','showrunner'), default='showrunner')
+    c.add_argument('--stage', required=True)
+    c.add_argument('--query', default='')
+    c.add_argument('--kb', type=Path)
+    c.add_argument('--reading', type=Path)
+    c.add_argument('--genre')
+    c.add_argument('--production-mode')
+    c.add_argument('--offset', type=int, default=0)
+    c.add_argument('--limit', type=int, default=24)
+    c=commands.add_parser('select')
+    c.add_argument('--catalog', type=Path, required=True)
+    c.add_argument('--card-id', action='append', required=True)
     c=commands.add_parser('lookup');c.add_argument('--task',type=Path,required=True);c.add_argument('--actor',choices=('writer','reviewer','showrunner'),required=True);c.add_argument('--query',required=True);c.add_argument('--stage',required=True);c.add_argument('--kb',type=Path);c.add_argument('--reading',type=Path);c.add_argument('--genre');c.add_argument('--production-mode');c.add_argument('--limit',type=int)
     args=p.parse_args();project=args.project.resolve()
     try:
@@ -787,6 +820,13 @@ def main():
         elif cmd=='first-read':out=str(first_read(project,args.task,args.file.read_bytes(),read(args.execution)))
         elif cmd=='context':out=context(project,args.task,args.reading)
         elif cmd=='review':out=str(review(project,args.task,args.reading,read(args.report)))
+        elif cmd=='catalog':
+            from card_catalog import catalog
+            out=catalog(project,args.task,args.actor,args.stage,args.query,args.kb,
+                        args.reading,args.genre,args.production_mode,args.offset,args.limit)
+        elif cmd=='select':
+            from card_catalog import select
+            out=select(project,args.catalog,args.card_id)
         elif cmd=='lookup':out=str(lookup(project,args.task,args.actor,args.query,args.stage,args.kb,args.reading,args.genre,args.production_mode,args.limit))
         if isinstance(out,Path): out=str(out)
         print(json.dumps(out,ensure_ascii=False,indent=2));return 0

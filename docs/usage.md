@@ -2,6 +2,8 @@
 
 以下命令从仓库根目录运行。直接在 Codex 对话里立项、续写或审稿，可从 [项目首页](../README.md) 选择示例。独立试戏、局改和仅审核使用主入口直接返回候选结果，无需初始化或经过下述正式交付门；采纳后再按正式项目流程纳入。
 
+开发版支持[模型按情境选卡](../mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。本仓库新会话和三个角色请求 6.3 / max。其他项目只装 Skill 时沿用该项目模型。卡库不在作品上级目录时，给 catalog 或 lookup 加 --kb 指向个人库。
+
 ## 先确认当前能用什么
 
 原生产命令保持v1.3.0接口；新增实验入口 `creative_workflow.py` 已实现，详见 [可执行生产流程](../mm-write-short-drama/references/production-workflow.md)。项目默认legacy，显式启用lightweight后使用按场简报和独立发稿；随时回退。快照、文学选稿、受限返修、偏好与匿名实验均有实际CLI。它们不替代正式批准，也不自动更换默认模型。

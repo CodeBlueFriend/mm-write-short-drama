@@ -1,0 +1,3 @@
+# Defaults for this writing workspace only. The host controls model availability.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "max"

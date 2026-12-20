@@ -10,6 +10,8 @@
 
 Unreleased提供[统一编剧智能体](docs/unified-brain-plan.md)：同一中枢按具体困难查卡、判断条件和例外、形成创作方案并直接写作或按需委派。方案可绑定实际执行输入；独立首读与正式批准门保留。统一架构的文学收益仍需真实作者盲选验证。
 
+开发版在本仓库为总编剧、主笔和审稿配置了 `gpt-6.3-astra` 与 `max`。可以直接说“这场父女都想同住，谁也不肯先开口。结合我的卡，保留两个人的面子，写完指出哪句让对方改了主意。”模型可以先浏览阶段摘要，再选读原卡。见[架构和边界](docs/current-design.md#63-模型与个人知识卡)与[操作示例](mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。
+
 ## 架构设计与使用说明
 
 [当前架构](docs/current-design.md) · [创作质量重构设计与验收](docs/creative-quality-refactor.md) · [当前可执行命令与人工协作](docs/usage.md)
@@ -30,7 +32,7 @@ Unreleased提供[统一编剧智能体](docs/unified-brain-plan.md)：同一中�
 
 默认由本轮模型主笔。想分开主流程与写作模型，可以说“这场请委派 drama_writer，主会话整理事实、审稿，原样交付获选主笔稿”。交接只带场景任务、锁定事实、上场最后动作、各人知道什么、允许发明的空间及交稿格式；需要局改时附原段、相关上下文与必须保留的句子。返修送回同一主笔，主会话负责存档、编号和交付。
 
-项目级配置示例见 [.codex/agents/drama-writer.toml](.codex/agents/drama-writer.toml)，示例主笔为 `gpt-6.2-astra`、推理强度为 `medium`。只安装 Skill 到另一个写作项目时，需把配置放入实际项目的相同位置；主会话仍使用输入框选定的模型。以实际启动的子任务及返回结果为准，委派失败时如实报告。具体写法与选版方法见 [主笔写戏](mm-write-short-drama/references/lead-writer.md)。
+项目级配置示例见 [.codex/agents/drama-writer.toml](.codex/agents/drama-writer.toml)，示例主笔为 `gpt-6.3-astra`、推理强度为 `max`。只安装 Skill 到另一个写作项目时，需把配置放入实际项目的相同位置；主会话仍使用输入框选定的模型。以实际启动的子任务及返回结果为准，委派失败时如实报告。具体写法与选版方法见 [主笔写戏](mm-write-short-drama/references/lead-writer.md)。
 
 <a id="从创意到交付"></a>
 

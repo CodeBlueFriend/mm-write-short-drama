@@ -39,6 +39,14 @@ def load_cards(kb: Path | None, rebuild: bool, include_builtin: bool = True) -> 
     return cards
 
 
+def respect_personal_status(cards):
+    """Do not silently reactivate a local draft via a bundled duplicate."""
+    blocked = {c['id'] for c in cards if not c['_builtin'] and c['status'] != 'active'}
+    blocked_caps = {c['capability_id'] for c in cards if c['_builtin'] and c['id'] in blocked and c.get('capability_id')}
+    return [c for c in cards if not c['_builtin'] or
+            (c['id'] not in blocked and (c['_origin_rank'] != 2 or c.get('capability_id') not in blocked_caps))]
+
+
 def scope_matches(card: dict[str, Any], key: str, requested: str | None) -> bool:
     if not requested:
         return True
@@ -139,7 +147,7 @@ def main() -> int:
     if args.limit < 1 or args.story_limit < 1:
         parser.error("--limit and --story-limit must be positive")
     try:
-        cards = load_cards(args.kb, args.rebuild, not args.no_builtin)
+        cards = respect_personal_status(load_cards(args.kb, args.rebuild, not args.no_builtin))
     except (FileNotFoundError, ValueError) as exc:
         parser.error(str(exc))
 

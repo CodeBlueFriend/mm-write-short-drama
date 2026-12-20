@@ -50,9 +50,9 @@ python3 "$SKILL_DIR/scripts/creative_workflow.py" "$PROJECT" brief --spec /absol
 
 ```json
 {
-  "argv": ["codex", "exec", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "-m", "gpt-6.2-astra", "-c", "model_reasoning_effort=\"medium\"", "-"],
-  "model": "gpt-6.2-astra",
-  "effort": "medium",
+  "argv": ["codex", "exec", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "-m", "gpt-6.3-astra", "-c", "model_reasoning_effort=\"max\"", "-"],
+  "model": "gpt-6.3-astra",
+  "effort": "max",
   "timeoutSeconds": 300
 }
 ```
