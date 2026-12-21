@@ -1,10 +1,10 @@
 # 当前架构与创作质量重构设计
 
-本文对应2026-11-19发布的 v1.3.0 正式版，`VERSION` 与插件 manifest 均为 `1.3.0`。历史设计见 [v1.1知识库设计](knowledge-base-design-v1.1.md)。
+本文对应2026-12-21发布的 v1.4.0 正式版，`VERSION` 与插件 manifest 均为 `1.4.0`。历史设计见 [v1.1知识库设计](knowledge-base-design-v1.1.md)。
 
 ## 6.3 模型与个人知识卡
 
-2026-12-21 开发版。仓库 .codex/config.toml 和三个项目角色请求 gpt-6.3-astra、max。主会话显式选择和外部 runner 可覆盖默认值。单独安装技能不修改宿主模型。实际执行以宿主加载结果为准，模型身份缺证时仍记 unknown。
+仓库 .codex/config.toml 和三个项目角色请求 gpt-6.3-astra、max。主会话显式选择和外部 runner 可覆盖默认值。单独安装技能不修改宿主模型。实际执行以宿主加载结果为准，模型身份缺证时仍记 unknown。
 
 | 环节 | 模型判断 | 程序负责 |
 |---|---|---|
@@ -38,7 +38,7 @@
 
 ## 2026-11-30 创作质量实验实现
 
-新增 [creative_workflow.py](../mm-write-short-drama/scripts/creative_workflow.py) 和 [可执行生产流程](../mm-write-short-drama/references/production-workflow.md)，已接入Skill、主笔指南及正式工作流。发布程序基线仍是v1.3.0，本次代码记为Unreleased；默认模型及旧路线未改变。原方案提到的rc提交与107项基线仍未在本仓库复核。
+新增 [creative_workflow.py](../mm-write-short-drama/scripts/creative_workflow.py) 和 [可执行生产流程](../mm-write-short-drama/references/production-workflow.md)，已接入Skill、主笔指南及正式工作流。该工作流已随 v1.4.0 发布，保留旧路线。原方案提到的rc提交与107项基线仍未在本仓库复核。
 
 | 能力 | 实际实现与边界 |
 |---|---|

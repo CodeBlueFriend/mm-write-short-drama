@@ -1,8 +1,8 @@
-# 使用说明：现行 v1.3.0 与重构试验
+# 使用说明：v1.4.0
 
 以下命令从仓库根目录运行。直接在 Codex 对话里立项、续写或审稿，可从 [项目首页](../README.md) 选择示例。独立试戏、局改和仅审核使用主入口直接返回候选结果，无需初始化或经过下述正式交付门；采纳后再按正式项目流程纳入。
 
-开发版支持[模型按情境选卡](../mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。本仓库新会话和三个角色请求 6.3 / max。其他项目只装 Skill 时沿用该项目模型。卡库不在作品上级目录时，给 catalog 或 lookup 加 --kb 指向个人库。
+本版支持[模型按情境选卡](../mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。本仓库新会话和三个角色请求 6.3 / max。其他项目只装 Skill 时沿用该项目模型。卡库不在作品上级目录时，给 catalog 或 lookup 加 --kb 指向个人库。
 
 ## 先确认当前能用什么
 
@@ -105,7 +105,7 @@ python3 mm-write-short-drama/scripts/search_knowledge.py \
 
 默认只返回 `active`。当前项目明确要求和锁定事实始终优先；`pending-conflict` 不会被调用。
 
-v1.3.0 支持在语义诊断后用 `--capability <原能力ID>` 精确补查；卡片保留 `source_note / source_url / source_verification` 等来源字段。五书24项摘要、能力 ID 和核验边界见 [当前设计](current-design.md#五书方法与来源)。同能力个人已启用卡优先，当前随包摘要兜底；三张旧公开卡保留兼容。能力接口不表示仓库附带对应书籍全文或已审核私人卡。
+自 v1.3.0 起支持在语义诊断后用 `--capability <原能力ID>` 精确补查；卡片保留 `source_note / source_url / source_verification` 等来源字段。五书24项摘要、能力 ID 和核验边界见 [当前设计](current-design.md#五书方法与来源)。同能力个人已启用卡优先，当前随包摘要兜底；三张旧公开卡保留兼容。能力接口不表示仓库附带对应书籍全文或已审核私人卡。
 
 ### 校验知识库
 
