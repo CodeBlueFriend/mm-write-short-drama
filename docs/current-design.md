@@ -2,6 +2,10 @@
 
 本文对应2026-12-21发布的 v1.4.0 正式版，`VERSION` 与插件 manifest 均为 `1.4.0`。历史设计见 [v1.1知识库设计](knowledge-base-design-v1.1.md)。
 
+## 未发布的连载写作优化
+
+[市场对照](market-and-episodes.md)记录了样本、改法和验证边界。分集要点在 creative_workflow.build_brief 装配，经 showrunner 交给主笔。正式任务读取已选时长、总集数与当前矩阵行，文件变更使简报失效。匿名首读与正式批准规则沿用既有流程。
+
 ## 6.3 模型与个人知识卡
 
 仓库 .codex/config.toml 和三个项目角色请求 gpt-6.3-astra、max。主会话显式选择和外部 runner 可覆盖默认值。单独安装技能不修改宿主模型。实际执行以宿主加载结果为准，模型身份缺证时仍记 unknown。

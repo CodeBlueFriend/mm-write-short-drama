@@ -304,8 +304,19 @@ def request_task(project, spec):
                 extra.add(str(Path(excerpt['path']).relative_to(project.resolve())))
         if role == 'writer':
             brief_spec = {k:v for k,v in spec.items() if k in (
-                'request','scene','stopAt','episode','facts','knowledge','mustKeep','freeSpace',
+                'request','scene','stopAt','episode','episodeFocus','facts','knowledge','mustKeep','freeSpace',
                 'intentionalUnknown','missingFacts','missingPreviousReason','sources','styleReference','character','sceneType')}
+            if intent == 'revision' and origin:
+                previous = origin.get('episodeRequest', origin['spec'])
+                for key in ('episode', 'episodeFocus'):
+                    if key in previous:
+                        if key in brief_spec and brief_spec[key] != previous[key]:
+                            raise ValueError('local revision cannot change episode or its remit')
+                        brief_spec[key] = previous[key]
+                if 'episode' in previous:
+                    for key in ('sources', 'missingPreviousReason'):
+                        if key in previous:
+                            brief_spec.setdefault(key, previous[key])
             inherited=read(before).get('mustKeep',read(before).get('metadata',{}).get('mustKeep',[])) if before else []
             brief_spec['mustKeep']=[q for q in dict.fromkeys([*inherited,*spec.get('mustKeep',[])]) if q not in (spec.get('unlockQuotes',[]) if intent=='revision' else [])]
             if current_work and 'sources' not in brief_spec:
@@ -331,7 +342,7 @@ def request_task(project, spec):
                 extra.add(str(Path(excerpt['path']).relative_to(project.resolve())))
                 audience.append(excerpt['text'])
             visible = '\n'.join(line for _,line in actor_lines(candidate.decode()))
-            packet = ('观众首读：只读下列正文，记录值得保留的原句、首次失去兴趣或不懂的位置，以及人物何时换做法。允许建议保留，不改写正文。首读前不查卡，不看作者解释。\n'
+            packet = ('观众首读：只读下列正文，记录值得保留的原句、首次失去兴趣或不懂的位置，以及人物何时换做法。看到集尾时，说清已得到什么，还想看谁做什么或为什么愿意就此结束。允许建议保留，不改写正文。首读前不查卡，不看作者解释。\n'
                       + '\n'.join(audience) + '\n候选正文：\n' + visible).encode()
             brief = None
         elif intent=='development':
@@ -366,6 +377,9 @@ def request_task(project, spec):
                       lockedQuotes=brief_spec['mustKeep'] if role=='writer' else [],
                       literaryRound=literary_round,literaryIssue=literary_issue,
                       files={'input.txt':sha(packet)}, productionApproval=False)
+        if role == 'writer':
+            record['episodeRequest'] = {k:brief_spec[k] for k in
+                ('episode','episodeFocus','sources','missingPreviousReason') if k in brief_spec}
         directory = task.parent
         temp = directory.with_name('.' + directory.name + '-' + uuid.uuid4().hex)
         temp.mkdir(parents=True)
@@ -509,7 +523,7 @@ def card_interface(project, task, actor, reading=None):
                   task=str(Path(task).resolve()), actor=actor, command='lookup',
                   discovery='catalog --stage STAGE [--query QUESTION]',
                   expand='select --catalog MENU --card-id ID',
-                  guidance='按本场困难浏览摘要，再选读适用原卡。可跳过，已知关键词可直接 lookup。')
+                  guidance='按本场困难浏览摘要，选读或跳过。追看弱时试 episode 阶段的“卡点 兑现 下一集行动”，人物只在解释时试 dialogue 阶段的“言语行动”。')
     if reading:
         access['reading'] = str(Path(reading).resolve())
     return access

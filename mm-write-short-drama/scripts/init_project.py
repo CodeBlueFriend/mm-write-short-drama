@@ -125,6 +125,8 @@ def main() -> int:
         copies["story-bible-template.md"] = "04-story-bible.md"
         if source_mode in {"original", "market_research"}:
             copies["original-discovery-template.md"] = "03-original-discovery.md"
+            if source_mode == "market_research":
+                copies["market-research-template.md"] = "02-market-research.md"
         else:
             copies["source-truth-template.md"] = "02-source-truth.md"
             copies["adaptation-map-template.md"] = "03-adaptation-map.md"
@@ -137,8 +139,6 @@ def main() -> int:
     write_json(root / "source-evidence.json", empty_source(source_mode))
     if args.through in {"story-bible", "full"}:
         write_new(root / "03-story-treatment.md", "# 完整故事底稿\n\n<!-- 用连续自然语言写到结局，先审读因果和动机，再展开大纲。 -->\n")
-        if source_mode == "market_research":
-            write_new(root / "02-market-research.md", "# 近期热门材料与改编取舍\n\n<!-- 记录实际查询日期、来源类型、热度口径、缺口、可用原文及实际改编/再创作取舍；用户要求原创参考时保留原创边界。 -->\n")
 
     if source_mode in {"adaptation", "source_remix"} and args.through in {"story-bible", "full"}:
         write_new(root / "01-source-index.md", "# 原著索引\n\n")

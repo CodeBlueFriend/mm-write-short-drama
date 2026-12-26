@@ -12,6 +12,8 @@ v1.4 新增多作品入口：一句创意原创、给定原文改编、陌生旧
 
 本仓库为总编剧、主笔和审稿配置了 `gpt-6.3-astra` 与 `max`。可以直接说“这场父女都想同住，谁也不肯先开口。结合我的卡，保留两个人的面子，写完指出哪句让对方改了主意。”模型可以先浏览阶段摘要，再选读原卡。见[架构和边界](docs/current-design.md#63-模型与个人知识卡)与[操作示例](mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。
 
+开发版新增[热播样本对照与连载复核](docs/market-and-episodes.md)，支持按集交接、整集时长偏差和市场材料可用性检查。
+
 ## 架构设计与使用说明
 
 [当前架构](docs/current-design.md) · [创作质量重构设计与验收](docs/creative-quality-refactor.md) · [当前可执行命令与人工协作](docs/usage.md)

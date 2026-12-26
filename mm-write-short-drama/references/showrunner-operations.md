@@ -35,6 +35,28 @@ intent可为trial、diagnosis、revision、continuation、story_change、recogni
 
 返回task路径、role和intent。task目录的 `input.txt` 是该角色的材料；record含管理版本，留给总编剧。writer只见本场简报；reviewer首读只见匿名正文及 `audienceSources` 指定的观众已看前文，不含facts解释、排名或主笔卡日志。
 
+## 按集交接
+
+试写一集可在同一份 request 中加入以下字段。单场试戏可全部省略。总编剧根据用户原话和本作安排填写，无须让用户填表。
+
+```json
+{
+  "episode": 1,
+  "episodeFocus": {
+    "ending": "serial",
+    "targetSeconds": 70,
+    "promise": "谁有资格在末班车上报站",
+    "payoff": "师傅让出话筒",
+    "nextAction": "徒弟得亲口报出明天撤销的那一站"
+  }
+}
+```
+
+- `episode` 为正整数。正式分集明确传它，程序只取本集矩阵里的目标、起始状态、开场、转折、兑现、结尾动力、结束状态和下一行动。兼容 EP001、001 和 1。没有显式集号时不猜第一集，不会把第一行误发给其他场。
+- `episodeFocus` 各项均可选。目标秒数仅供试戏。正式稿使用本作已确认的单集时长或区间。独立完结用 `closed`，不填 nextAction。正式末集自动收束。计划只限定方向，已锁事实和本轮允许范围优先。返修沿用原集及其任务，不借局改重定整集。
+- 首读仍只看匿名正文。核证时把预期和实际动作对读，接续看下一集开头是否回应。程序没有自动判定兑现。简报的规格、规划或矩阵变更后重建任务。旧版无这些字段的简报按原记录复核。
+- `python3 "$SKILL_DIR/scripts/screenplay_stats.py" "$PROJECT/episodes" --target-seconds 70` 显示估算减目标，正值偏长。按整集核对，不能拿单场与整集预算直接比。使用“姓名：台词”标注。标注带情绪可能单独计数，肢体与对白同时发生的时间可能被重复计算。
+
 ## 实际角色执行与返回
 
 可由Codex调用已加载的角色，或按相同职责在现有会话执行，真实方式如实记录。项目根提供drama_showrunner、drama_writer、drama_reviewer配置；仅复制Skill时须另放入实际项目，重新加载。总编剧直接读决策说明，不再加载主Skill；其余角色只执行派单，当前模型设置不改。

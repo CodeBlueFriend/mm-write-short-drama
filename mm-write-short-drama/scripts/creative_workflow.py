@@ -16,6 +16,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+import episode_focus
+
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -115,14 +117,21 @@ def build_brief(project, root, spec):
         payload['selectedPreference']=[dict(reason=r['reason'],userQuote=r['userQuote'],
              reference=snapshot_text(r['choice']).decode()) for r in selected]
     payload.update(sources=sources, method=method)
+    if 'episode' in spec:
+        payload['episode'] = episode
+    focus, inputs = episode_focus.prepare(project, spec, scope == 'formal')
+    if focus:
+        payload['episodeFocus'] = focus
+        payload['episodeGuidance'] = episode_focus.guidance(focus)
     text = '# 本场主笔简报\n\n'+json.dumps(payload,ensure_ascii=False,indent=2)+'\n\n直接返回本场正文，不附作者解释。\n'
-    return store(root,'briefs',dict(episode=episode, scope=scope, payload=payload, inputHash=digest(text.encode())), {'input.txt':text.encode()})
+    return store(root,'briefs',dict(episode=episode, scope=scope, payload=payload, episodeInputs=inputs, inputHash=digest(text.encode())), {'input.txt':text.encode()})
 
 
 def verify_brief(path):
     p = Path(path); record = read_json(p); text=p.with_name('input.txt').read_bytes()
     if digest(text) != record['inputHash']:
         raise ValueError('brief input was modified')
+    episode_focus.verify(record.get('episodeInputs', {}))
     method=record['payload'].get('method')
     if method and digest(Path(method['path']).read_bytes())!=method['sourceSha256']:
         raise ValueError('method changed; rebuild brief')

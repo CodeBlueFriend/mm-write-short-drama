@@ -289,16 +289,14 @@ def prepare_source_route(root: Path, mode: str) -> None:
                  if mode in {"original", "market_research"} else {
                      "02-source-truth.md": "source-truth-template.md",
                      "03-adaptation-map.md": "adaptation-map-template.md"})
+        if mode == "market_research":
+            files["02-market-research.md"] = "market-research-template.md"
         for name, template in files.items():
             path = root / name
             if not path.exists():
                 path.write_bytes((assets / template).read_bytes())
-        placeholders = ({"02-market-research.md": "# 近期热门材料与改编取舍\n\n"}
-                        if mode == "market_research" else {"01-source-index.md": "# 原著索引\n\n"}
-                        if mode in {"adaptation", "source_remix"} else {})
-        for name, content in placeholders.items():
-            if not (root / name).exists():
-                (root / name).write_text(content, encoding="utf-8")
+        if mode in {"adaptation", "source_remix"} and not (root / "01-source-index.md").exists():
+            (root / "01-source-index.md").write_text("# 原著索引\n\n", encoding="utf-8")
     for key, spec in artifact_specs(mode, through).items():
         if key not in index["artifacts"]:
             index["artifacts"][key] = {**spec, "revision": 1, "status": "draft",

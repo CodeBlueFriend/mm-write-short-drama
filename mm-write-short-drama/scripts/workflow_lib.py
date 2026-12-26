@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from production_specs import SPECS, PLAN, readiness, selection_errors
+from production_specs import SPECS, PLAN, positive, readiness, selection_errors
 
 VERSION = "1.0.0"
 TREATMENT = "03-story-treatment.md"
@@ -127,6 +127,63 @@ def changed_inputs(root: Path, values: dict) -> list[str]:
             if not local(root, name).is_file() or digest(local(root, name)) != sha]
 
 
+def _contains_text(value: object) -> bool:
+    """Evidence and decisions may be free text or structured notes."""
+    if isinstance(value, dict):
+        return any(_contains_text(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_contains_text(item) for item in value)
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _market_date(value: object, allow_time: bool = False) -> bool:
+    pattern = r"[0-9]{4}-[0-9]{2}-[0-9]{2}" + (r"([T ].+)?" if allow_time else "")
+    if not isinstance(value, str) or not re.fullmatch(pattern, value):
+        return False
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return True
+    except ValueError:
+        return False
+
+
+def _market_errors(source: dict, records: list[dict]) -> list[str]:
+    errors = []
+    if not _market_date(source.get("queryDate")):
+        errors.append("queryDate must be an actual YYYY-MM-DD date")
+    if not positive(source.get("windowDays")):
+        errors.append("market research windowDays must be a positive integer")
+    for key in ("platform", "region", "genre"):
+        if not _contains_text(source.get(key)):
+            errors.append(f"market research missing {key}")
+    if not _contains_text(source.get("originalityDecisions")):
+        errors.append("market research needs originalityDecisions recording choices and differences from references")
+
+    has_read = False
+    for number, record in enumerate(records, 1):
+        label = f"market record {number}"
+        for key in ("title", "contentType", "coverage", "limitations", "chartPeriod", "metricMeaning"):
+            if not _contains_text(record.get(key)):
+                errors.append(f"{label} missing {key}")
+        if not isinstance(record.get("url"), str) or not record["url"].strip():
+            errors.append(f"{label} missing url")
+        if not _market_date(record.get("observedAt"), allow_time=True):
+            errors.append(f"{label} observedAt must be a YYYY-MM-DD date or ISO timestamp")
+        if record.get("heatVerification") not in ("verified", "unverified"):
+            errors.append(f"{label} heatVerification must be verified or unverified")
+        if record.get("accessStatus") == "read":
+            if _contains_text(record.get("visibleEvidence")):
+                has_read = True
+            else:
+                errors.append(f"{label} marked read requires visibleEvidence")
+        elif record.get("accessStatus") != "unavailable":
+            errors.append(f"{label} accessStatus must be read or unavailable")
+    if not has_read:
+        errors.append("market research needs at least one read source with visibleEvidence; "
+                      "a synopsis with unverified heat is sufficient")
+    return errors
+
+
 def source_errors(root: Path) -> list[str]:
     try:
         state, source = read_json(root / ".drama/project-state.json"), read_json(root / SOURCE)
@@ -139,38 +196,33 @@ def source_errors(root: Path) -> list[str]:
                 errors.append("original source requires creator's actual idea")
         else:
             records = source.get("records", [])
-            if not records:
-                errors.append("source route needs evidence records; failed sources must remain explicitly unavailable")
-            for record in records:
-                for key in ("title", "contentType", "accessStatus", "coverage", "limitations"):
-                    if key not in record:
-                        errors.append(f"source record missing {key}")
-                if record.get("accessStatus") == "read":
-                    if not record.get("visibleEvidence") or not (record.get("url") or record.get("path")):
-                        errors.append("read source requires locator and visible evidence")
-                    if record.get("path"):
-                        path = Path(record["path"])
-                        path = path if path.is_absolute() else local(root, record["path"])
-                        if not path.is_file() or record.get("sha256") != digest(path):
-                            errors.append(f"source snapshot changed or missing: {record['path']}")
-                elif not record.get("limitations"):
-                    errors.append("unavailable source must explain its gap")
-            if mode in {"adaptation", "source_remix"} and not source.get("authorizationStatus"):
-                errors.append("adaptation requires recorded authorization status (unknown is allowed)")
+            if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
+                return errors + ["source evidence records must be a list of objects"]
             if mode == "market_research":
-                for key in ("queryDate", "windowDays", "platform", "region", "genre"):
-                    if not source.get(key):
-                        errors.append(f"market research missing {key}")
-                try:
-                    datetime.strptime(source.get("queryDate", ""), "%Y-%m-%d")
-                except ValueError:
-                    errors.append("queryDate must be an actual YYYY-MM-DD date")
+                errors.extend(_market_errors(source, records))
+            else:
+                if not records:
+                    errors.append("source route needs evidence records; failed sources must remain explicitly unavailable")
                 for record in records:
-                    for key in ("url", "observedAt", "chartPeriod", "metricMeaning", "heatVerification"):
-                        if not record.get(key):
-                            errors.append(f"market record missing {key}")
-                if not source.get("originalityDecisions"):
-                    errors.append("market research needs recorded adaptation choices and differences from references")
+                    for key in ("title", "contentType", "accessStatus", "coverage", "limitations"):
+                        if key not in record:
+                            errors.append(f"source record missing {key}")
+                    if record.get("accessStatus") == "read":
+                        if not record.get("visibleEvidence") or not (record.get("url") or record.get("path")):
+                            errors.append("read source requires locator and visible evidence")
+                    elif not record.get("limitations"):
+                        errors.append("unavailable source must explain its gap")
+                if mode in {"adaptation", "source_remix"} and not source.get("authorizationStatus"):
+                    errors.append("adaptation requires recorded authorization status (unknown is allowed)")
+            for record in records:
+                if record.get("accessStatus") == "read" and record.get("path"):
+                    if not isinstance(record["path"], str):
+                        errors.append("source snapshot path must be a string")
+                        continue
+                    path = Path(record["path"])
+                    path = path if path.is_absolute() else local(root, record["path"])
+                    if not path.is_file() or record.get("sha256") != digest(path):
+                        errors.append(f"source snapshot changed or missing: {record['path']}")
         return errors
     except (OSError, ValueError, KeyError) as exc:
         return [f"invalid source evidence: {exc}"]
