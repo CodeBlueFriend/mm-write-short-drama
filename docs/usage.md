@@ -1,10 +1,65 @@
-# 使用说明：v1.4.0
+# 短剧编剧 v1.5.0 使用说明
 
 以下命令从仓库根目录运行。直接在 Codex 对话里立项、续写或审稿，可从 [项目首页](../README.md) 选择示例。独立试戏、局改和仅审核使用主入口直接返回候选结果，无需初始化或经过下述正式交付门；采纳后再按正式项目流程纳入。
 
 本版支持[模型按情境选卡](../mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。本仓库新会话和三个角色请求 6.3 / max。其他项目只装 Skill 时沿用该项目模型。卡库不在作品上级目录时，给 catalog 或 lookup 加 --kb 指向个人库。
 
-源码开发版支持[按集交接](../mm-write-short-drama/references/showrunner-operations.md#按集交接)和 [市场材料核对](../mm-write-short-drama/references/source-intake.md)。可以说“试写一集七十秒的真人短剧，用我的卡检查这集给了观众什么，再试接下一集开场。”
+## 试写一集，检查下一集能否接上
+
+在对话中可以说“试写七十秒。母亲当场把钥匙还给女儿，女儿才知道她昨夜一直在楼道里。用我的卡核对母亲为什么不进门。最后单列下一集的第一个动作。”只想改这场对白时，直接指定允许改的几句即可。
+
+### 在临时项目中生成主笔简报
+
+以下命令从仓库根目录运行，只在临时目录建立试写任务。`request` 返回任务路径，不调用模型写正文，也不批准成稿。
+
+```bash
+SKILL_DIR="$PWD/mm-write-short-drama"
+PROJECT="$(mktemp -d)"
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" configure --enabled yes
+cat > "$PROJECT/request.json" <<'JSON'
+{
+  "request": "试写第一集。女儿来取回钥匙，母亲当场还给她。",
+  "target": "EP001:1-1",
+  "intent": "trial",
+  "scope": "trial",
+  "episode": 1,
+  "episodeFocus": {
+    "ending": "serial",
+    "targetSeconds": 70,
+    "promise": "母亲肯不肯还钥匙",
+    "payoff": "母亲还了钥匙，女儿发现她昨夜一直在楼道里",
+    "nextAction": "女儿去敲对门，想问清昨晚发生了什么"
+  }
+}
+JSON
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" request --spec "$PROJECT/request.json"
+```
+
+查看返回的 `record.json` 同目录里的 `input.txt`，核对本集要点，再按[角色执行说明](../mm-write-short-drama/references/showrunner-operations.md#实际角色执行与返回)提交候选稿。首读后可把本集结尾与下集开头并排读，检查人物为什么接着做这件事。
+
+- **只写一场**可以省略 `episodeFocus`。试写的 `targetSeconds` 为正整数。独立完结把 `ending` 改成 `closed` 并删除 `nextAction`。
+- **接续正式项目**要先满足原有批准条件。传入正整数 `episode` 指定集号，去掉 `targetSeconds`，使用项目已选时长。末集自动收束，不能要求 `serial` 或下集动作。返修沿用原任务范围。
+- **遇到 `episode input changed`**，核对已绑定的制作规格、集数计划和矩阵，再用新的 `requestId` 生成简报，或省略该字段让程序生成。只改矩阵其他集也会触发复核。详见[按集交接](../mm-write-short-drama/references/showrunner-operations.md#按集交接)。
+
+### 用整集正文对照时长
+
+先将 `PROJECT` 设为已有完整剧本的作品目录，确保 `episodes/` 下有 `EP001.md` 等文件。上面的临时示例只建简报，不含正文。
+
+```bash
+python3 mm-write-short-drama/scripts/screenplay_stats.py "$PROJECT/episodes" --target-seconds 70 --json
+```
+
+`delta_seconds` 等于估算秒数减去目标秒数。例如 `+8` 表示估计多出 8 秒。用“姓名：台词”标注发言，动作行用 ▲ 或 △ 起头。带冒号的动作仍按动作统计。动作与对白可能同时发生，按集试读后再决定删改。
+
+### 使用市场调研材料
+
+选择 `market_research` 时，用[调研表](../mm-write-short-drama/assets/market-research-template.md)整理看到的内容，再按[来源登记说明](../mm-write-short-drama/references/source-intake.md)填写 `source-evidence.json`。
+
+1. 记录查询日期、时间窗口、平台、地区和题材，写明本作决定采用、改变或避开的内容。
+2. 逐条写作品、材料类型、链接、访问日期、覆盖范围与限制。对读到的内容填 `accessStatus=read`，在 `visibleEvidence` 写可复查的依据。打不开的链接保留为 `unavailable`。
+3. 分别写榜期和指标含义。只有简介时，可以据此分析简介里明示的悬念，热度未核实就填 `heatVerification=unverified`。榜期、口径和原始出处均已核对才填 `verified`。
+
+底稿审读要求至少一条可读且有依据的记录。若全部不可读，可补充材料或由创作者明确改选原创。登记通过仍需人工判断材料的可信度和授权范围。
 
 ## 先确认当前能用什么
 

@@ -1,10 +1,28 @@
 # 当前架构与创作质量重构设计
 
-本文对应2026-12-21发布的 v1.4.0 正式版，`VERSION` 与插件 manifest 均为 `1.4.0`。历史设计见 [v1.1知识库设计](knowledge-base-design-v1.1.md)。
+本文对应 2026-12-28 发布的 [v1.5.0](versions/v1.5.md)。[使用说明](usage.md)提供可运行的示例。[市场对照](market-and-episodes.md)记录设计依据与验证范围。历史设计见 [v1.1 知识库设计](knowledge-base-design-v1.1.md)。
 
-## 未发布的连载写作优化
+## 按集交接与输入复核
 
-[市场对照](market-and-episodes.md)记录了样本、改法和验证边界。分集要点在 creative_workflow.build_brief 装配，经 showrunner 交给主笔。正式任务读取已选时长、总集数与当前矩阵行，文件变更使简报失效。匿名首读与正式批准规则沿用既有流程。
+总编剧把本场的写作请求、相关事实与选读的知识卡装进简报。v1.5.0 在这个环节加入整集信息。整集信息帮助主笔判断本场该走到哪里，局改仍以创作者划定的范围为准。
+
+| 环节 | 实现与数据流 | 边界 |
+|---|---|---|
+| 提交任务 | `showrunner.py` 接收作品目录、写作范围、集号和可选的 `episodeFocus` | 试写可自定秒数，正式任务沿用项目规格 |
+| 提取分集要点 | [episode_focus.prepare](../mm-write-short-drama/scripts/episode_focus.py) 分开返回主笔可读信息和输入文件摘要 | 正式任务读取时长，明确传入 `episode` 才查计划与矩阵 |
+| 组装与派发 | [creative_workflow.build_brief](../mm-write-short-drama/scripts/creative_workflow.py) 把 `episodeFocus` 和写作提示写进主笔输入，将依赖另存为 `episodeInputs` | 发稿前复核输入，文件有变化就重建简报 |
+| 写作与审读 | 总编剧直接写作或委派主笔提交候选。独立首读只收到匿名正文及指定的观众已看前文，之后才核证与查卡 | 选稿、限域返修与创作者正式确认仍分别记录 |
+
+### 正式任务如何读取作品
+
+- `.drama/production-specs.json` 提供 `duration` 中的 `minSeconds`、`maxSeconds` 和 `targetSeconds`。`.drama/episode-plan.json` 中的 `plannedTotalEpisodes` 限定可写集数。超出已定总集数的请求会被拒绝。
+- `06-episode-matrix.csv` 按 `episode` 列匹配，`1`、`001` 和 `EP001` 指向同一集。仅转交当前行非空的 `episode_goal`、`start_state`、`opening_action`、`turn`、`in_episode_payoff`、`ending_drive`、`end_state` 和 `next_action`。同集多行需先消除歧义。旧矩阵缺少新列仍可使用。
+- 已知末集或显式指定 `closed` 时移除矩阵的 `next_action`。请求不能同时要求收束和指定下集动作。已知末集也不能显式指定 `serial`。
+- 依赖校验覆盖读过的整份文件及其存在状态。即使只改了矩阵的另一行，也须用新请求重建简报。重试原 `requestId` 只会取回原任务。
+
+### 两项独立检查
+
+[整集时长统计](../mm-write-short-drama/scripts/screenplay_stats.py)对照正文估时和给定秒数，帮助定位需要试读的集次。演员停顿、表演和剪辑仍需实测。[市场材料核对](../mm-write-short-drama/references/source-intake.md)分别记录可读证据和热度核实状态。底稿审读会拦截全部不可读的市场来源，程序无法替作者核实榜单真伪或预测播放表现。
 
 ## 6.3 模型与个人知识卡
 

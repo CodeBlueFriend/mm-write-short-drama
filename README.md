@@ -2,31 +2,25 @@
 
 可以先试写一场，或只改手里的几句对白。正式新项目第一步由用户选择AI或真人，选完立即选择创作来源，再了解题材等需求、选择单集时长和期望集数，随后把故事讲到结局，审过底稿和大纲，等创作者明确确认这一版，再分批写成可表演的短剧。每批交付一个含完整项目介绍的 Word；正文审读、事实复核和导出实物验收都对应实际文件版本。
 
-当前正式版为 [v1.4.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.4.0)。保留个人知识库、故事圣经、分集矩阵、场次卡与连续性账本，新增试戏与独立主笔、三来源入口、大纲确认、两遍审读、五书24项方法摘要及正式交付门。它负责剧本，不负责分镜、生图、视频生成、剪辑或发布。
+当前正式版为 [v1.5.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.5.0)。这一版让主笔知道本集要兑现什么、留给下一集什么，并在收官时把故事写完。可以用整集正文对照目标时长，也可以核对市场调研里哪些材料真正读到了。
 
-[安装技能](#安装与升级) · [先试一场](#先试一场) · [五书方法与来源](#五书方法与来源) · [命令行手册](docs/usage.md) · [v1.4 升级说明](docs/versions/v1.4.md) · [交流与反馈](#交流与反馈)
+[安装技能](#安装与升级) · [先试一场](#先试一场) · [五书方法与来源](#五书方法与来源) · [命令行手册](docs/usage.md) · [v1.5 升级说明](docs/versions/v1.5.md) · [交流与反馈](#交流与反馈)
 
-v1.4 新增多作品入口：一句创意原创、给定原文改编、陌生旧稿诊断；按作品目录隔离材料并恢复选稿。见[操作协议](mm-write-short-drama/references/showrunner-operations.md#多作品与三类起点)和[增量实现](docs/showrunner-architecture.md#多作品增量修订文档落实)。工程隔离已测试，真实八题作者盲选仍待采集。
-
-本版提供[统一编剧智能体](docs/unified-brain-plan.md)：同一中枢按具体困难查卡、判断条件和例外、形成创作方案并直接写作或按需委派。方案可绑定实际执行输入；独立首读与正式批准门保留。统一架构的文学收益仍需真实作者盲选验证。
-
-本仓库为总编剧、主笔和审稿配置了 `gpt-6.3-astra` 与 `max`。可以直接说“这场父女都想同住，谁也不肯先开口。结合我的卡，保留两个人的面子，写完指出哪句让对方改了主意。”模型可以先浏览阶段摘要，再选读原卡。见[架构和边界](docs/current-design.md#63-模型与个人知识卡)与[操作示例](mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。
-
-开发版新增[热播样本对照与连载复核](docs/market-and-episodes.md)，支持按集交接、整集时长偏差和市场材料可用性检查。
+> 试写一集七十秒的真人短剧。女儿来取回钥匙，母亲当场还给她。让女儿自己发现母亲昨夜在楼道里坐了一宿。接着只写下一集的第一个动作。
 
 ## 架构设计与使用说明
 
-[当前架构](docs/current-design.md) · [创作质量重构设计与验收](docs/creative-quality-refactor.md) · [当前可执行命令与人工协作](docs/usage.md)
-
-2026-11-30 已完成创作质量实验工具开发：按场主笔简报、原文／输入／阶段快照、独立进程发稿、文学选稿、受限返修、项目偏好和匿名A/B/C记录。通过项目开关试用，随时回退现行路线；正式审核门保持。具体命令见 [可执行生产流程](mm-write-short-drama/references/production-workflow.md)。真实创作者留出盲测尚未完成，不宣称创作质量提升。正式发布版本仍为v1.4.0，本次功能记录在Unreleased。
+- [当前架构](docs/current-design.md)与[按集交接](mm-write-short-drama/references/showrunner-operations.md#按集交接)解释主笔能看到的分集信息、输入变化和末集处理。
+- [使用说明](docs/usage.md)包含可运行的简报示例、时长对照及市场材料核对。[热播样本对照与连载复核](docs/market-and-episodes.md)记录样本和验证范围。
+- [创作质量重构与验收](docs/creative-quality-refactor.md)和[可执行生产流程](mm-write-short-drama/references/production-workflow.md)介绍项目开关、选稿、受限返修和匿名试验。技能负责剧本创作与交付，分镜、视频生成和宣发由下游完成。
 
 ## 总编剧中枢
 
-新增总编剧、主笔、审稿三职责的统一入口：总编剧派单和选稿，主笔只交候选，审稿先匿名正文、后核证与自主查卡。支持同一主笔限域返修、输入版本失效、并发／重试保护和项目开关回退；不替代现有正式批准与Word门。
+[统一编剧智能体](docs/unified-brain-plan.md)结合本作材料与个人知识卡，直接写作或按需委派主笔。审稿先读匿名正文，再核对事实和查卡。正式批准与 Word 验收仍按原流程执行。原创、改编与旧稿诊断可按[作品目录](mm-write-short-drama/references/showrunner-operations.md#多作品与三类起点)隔离材料并恢复选稿。
+
+本仓库为总编剧、主笔和审稿配置了 `gpt-6.3-astra` 与 `max`。单独安装技能沿用宿主模型。模型可以先浏览阶段摘要，再[按场选读知识卡](mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。知识卡对文学质量的影响仍待真实作者盲选验证。
 
 [架构与已实现范围](docs/showrunner-architecture.md) · [操作说明](mm-write-short-drama/references/showrunner-operations.md) · [真实模型调用示例：公交交班](docs/examples/公交交班-showrunner.md)
-
-本版保留项目开关。知识卡对文学质量的影响仍待真实作者盲选验证。
 
 ## 先试一场
 
@@ -141,10 +135,10 @@ codex plugin add mm-write-short-drama@short-drama
 
 ### 通过技能安装器安装正式版
 
-在 Codex 粘贴以下指令，安装固定版本 [v1.4.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.4.0)：
+在 Codex 粘贴以下指令，安装固定版本 [v1.5.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.5.0)：
 
 ```text
-$skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree/v1.4.0/mm-write-short-drama 安装技能
+$skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree/v1.5.0/mm-write-short-drama 安装技能
 ```
 
 五书方法摘要、状态与交付工具、可选 Humanizer 兼容规则和校验器随技能分发。打开存放素材和剧本的工作区，输入 `$mm-write-short-drama` 再说你想做什么。找不到技能时重新开启 Codex。[Codex 技能文档](https://developers.openai.com/codex/skills#install-curated-skills-for-local-use)
@@ -153,7 +147,7 @@ $skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree
 <summary>从 GitHub 手动安装</summary>
 
 ```bash
-git clone --depth 1 --branch v1.4.0 \
+git clone --depth 1 --branch v1.5.0 \
   https://github.com/CodeBlueFriend/mm-write-short-drama.git
 mkdir -p "$HOME/.agents/skills/mm-write-short-drama"
 cp -R mm-write-short-drama/mm-write-short-drama/. "$HOME/.agents/skills/mm-write-short-drama/"
@@ -167,7 +161,7 @@ cp -R mm-write-short-drama/mm-write-short-drama/. "$HOME/.agents/skills/mm-write
 
 运行需要 Python 3.10+；Word 导出需 `python-docx`，渲染验收另需可用文档渲染器、Pillow 及 PyMuPDF 或 pypdf。在 Codex 中优先使用工作区提供的 Python。缺包时可按 [依赖清单](mm-write-short-drama/scripts/requirements-word.txt) 准备项目环境。正式交付须通过实际渲染包装器和逐页检查，Word 或 LibreOffice 手工打开不能替代发布记录。
 
-润色默认 `local` 按需局改，可选 `off` 原样复核；`full` 只在项目明确选择后使用。内置 `polish_guard.py` 记录逐差异和最终事实复核。随包 Humanizer 或外部适配器可作为项目唯一改写来源，不重复全量润色；其旧校验记录不能代替当前语义复核。[润色规则](mm-write-short-drama/references/humanizer-adapter.md) · [v1.4 升级说明](docs/versions/v1.4.md) · [完整变更记录](CHANGELOG.md)
+润色默认 `local` 按需局改，可选 `off` 原样复核；`full` 只在项目明确选择后使用。内置 `polish_guard.py` 记录逐差异和最终事实复核。随包 Humanizer 或外部适配器可作为项目唯一改写来源，不重复全量润色；其旧校验记录不能代替当前语义复核。[润色规则](mm-write-short-drama/references/humanizer-adapter.md) · [v1.5 升级说明](docs/versions/v1.5.md) · [完整变更记录](CHANGELOG.md)
 
 ## 常见请求
 
@@ -496,7 +490,7 @@ python3 tests/validate_seeded_knowledge.py
 | 刚装好，想照着提示词试跑 | [可复制的测试提示](docs/test-prompts.md) |
 | 想直接管理状态、索引、校验与导出 | [命令行使用手册](docs/usage.md) |
 | 想维护个人写作知识库 | [知识库目录与维护](knowledge-base/README.md) |
-| 正在升级或接手旧项目 | [v1.4 安装与升级说明](docs/versions/v1.4.md) |
+| 正在升级或接手旧项目 | [v1.5 安装与升级说明](docs/versions/v1.5.md) |
 | 想读工作流、脚本、状态和依赖设计 | [工作流设计](docs/current-design.md) |
 | 想看以前的版本 | [完整变更记录](CHANGELOG.md) · [v1.2.1](docs/versions/v1.2.1.md) · [v1.2](docs/versions/v1.2.md) · [v1.1](docs/versions/v1.1.md) · [v1.0](docs/versions/v1.0.md) |
 
