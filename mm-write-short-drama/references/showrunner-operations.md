@@ -43,6 +43,7 @@ intent可为trial、diagnosis、revision、continuation、story_change、recogni
 {
   "episode": 1,
   "episodeFocus": {
+    "wholeEpisode": true,
     "ending": "serial",
     "targetSeconds": 70,
     "promise": "谁有资格在末班车上报站",
@@ -55,7 +56,8 @@ intent可为trial、diagnosis、revision、continuation、story_change、recogni
 - `episode` 为正整数。正式分集明确传它，程序只取本集矩阵里的目标、起始状态、开场、转折、兑现、结尾动力、结束状态和下一行动。兼容 EP001、001 和 1。没有显式集号时不猜第一集，不会把第一行误发给其他场。
 - `episodeFocus` 各项均可选。目标秒数仅供试戏。正式稿使用本作已确认的单集时长或区间。独立完结用 `closed`，不填 nextAction。正式末集自动收束。计划只限定方向，已锁事实和本轮允许范围优先。返修沿用原集及其任务，不借局改重定整集。
 - 首读仍只看匿名正文。核证时把预期和实际动作对读，接续看下一集开头是否回应。程序没有自动判定兑现。简报的规格、规划或矩阵变更后重建任务。旧版无这些字段的简报按原记录复核。
-- `python3 "$SKILL_DIR/scripts/screenplay_stats.py" "$PROJECT/episodes" --target-seconds 70` 显示估算减目标，正值偏长。按整集核对，不能拿单场与整集预算直接比。使用“姓名：台词”标注。标注带情绪可能单独计数，肢体与对白同时发生的时间可能被重复计算。
+- 明确一次交完整一集才传 `wholeEpisode: true`。可另给 `charsPerSecond` 和 `nonverbalSeconds` 表示试排假设。独占秒数只计对白外的动作与留白，需要时长目标，未确定就省略。范围和写作权限沿用原任务。
+- 完整单集的主笔结果回执附 `pacing`，匿名正文不带数字提示。单场不套整集预算。对已写好的文件运行 `python3 "$SKILL_DIR/scripts/screenplay_stats.py" "$PROJECT/episodes" --pacing --target-seconds 70`。详见[对白量与试排](screenplay-pacing.md)。
 
 ## 实际角色执行与返回
 

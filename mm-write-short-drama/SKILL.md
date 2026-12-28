@@ -15,6 +15,8 @@ description: 分阶段创建、改编、续写、审核和去 AI 味短剧剧本
 
 写连载首集、处理相邻集或用户想要爆款感时，按[观众为什么愿意再看一集](references/episode-reading.md)对读开场、本集所得和下一步。真实市场调研与普通试戏分开，不用固定秒数或反转次数代替判断。
 
+指定时长、写整集或反馈“字少、太薄、演不满”时，按[对白量与试排](references/screenplay-pacing.md)处理。用 `screenplay_stats.py --pacing` 分计正文与净台词，复核独占画面和人物来回交锋。仅审稿或更新技能时保留原稿。
+
 遇到复杂创作难题，优先用 [catalog 和 select](references/showrunner-operations.md#按场选读知识卡) 按本作情境选读个人卡。模型判断哪张卡能改变眼前的动作，脚本核对作用范围和版本。明确知道关键词时可直接 lookup。独立首读前不查卡。
 
 可执行中枢见 [showrunner.py](scripts/showrunner.py)，按项目开关试用并可回退；旧CLI保持原用法。已有轻量简报、快照与实验工具见 [production-workflow.md](references/production-workflow.md)，它们是能力，不另行决定创作阶段。阶段事实与正式检查见下文资源索引。
@@ -41,7 +43,7 @@ description: 分阶段创建、改编、续写、审核和去 AI 味短剧剧本
 - 续写、跨集修改或审核：读取 [continuity.md](references/continuity.md)，必要时运行 `scripts/build_context_pack.py`。
 - 去 AI 味或台词改写：读取 [anti-ai-style.md](references/anti-ai-style.md)。
 - 真人/AI制作风险或旧混合项目评估：读取 [production-modes.md](references/production-modes.md)。
-- 审核、返修或交付：读取 [最终文本审读](references/final-reading.md) 与 [review-rubrics.md](references/review-rubrics.md)，并运行 `scripts/validate_project.py` 与 `scripts/screenplay_stats.py`。
+- 审核、返修或交付：读取 [最终文本审读](references/final-reading.md) 与 [review-rubrics.md](references/review-rubrics.md)。整集用 `scripts/screenplay_stats.py --pacing`。正式项目另运行 `scripts/validate_project.py`。单独试稿、合订试读本不查整季立项文件。
 - 生成剧本 Word 交付件或维护其版式：读取 [word-delivery.md](references/word-delivery.md)，默认使用 [基础 Word 模板](assets/screenplay-base-template.docx)，运行 `scripts/export_screenplay_docx.py`，再按其中的渲染门逐页检查；模板仅提供格式，不提供剧本内容。
 - 录入、检索和运用个人技巧：读取 [knowledge-base.md](references/knowledge-base.md)。知识卡规范见 [techniques-catalog.md](references/techniques-catalog.md)，对话或批量录入细节见 [techniques-inbox.md](references/techniques-inbox.md)。
 

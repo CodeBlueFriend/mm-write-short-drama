@@ -1,4 +1,6 @@
-# 短剧编剧 v1.5.0 使用说明
+# 短剧编剧使用说明
+
+发布基线为 [v1.5.0](versions/v1.5.md)。以下 `wholeEpisode` 与 `--pacing` 需要本次更新后的源码或本机技能。若使用 v1.5.0 正式包，可省略新增字段，旧统计命令仍可用。
 
 以下命令从仓库根目录运行。直接在 Codex 对话里立项、续写或审稿，可从 [项目首页](../README.md) 选择示例。独立试戏、局改和仅审核使用主入口直接返回候选结果，无需初始化或经过下述正式交付门；采纳后再按正式项目流程纳入。
 
@@ -19,11 +21,12 @@ python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" configure --enabled yes
 cat > "$PROJECT/request.json" <<'JSON'
 {
   "request": "试写第一集。女儿来取回钥匙，母亲当场还给她。",
-  "target": "EP001:1-1",
+  "target": "EP001",
   "intent": "trial",
   "scope": "trial",
   "episode": 1,
   "episodeFocus": {
+    "wholeEpisode": true,
     "ending": "serial",
     "targetSeconds": 70,
     "promise": "母亲肯不肯还钥匙",
@@ -37,19 +40,25 @@ python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" request --spec "$PROJECT/r
 
 查看返回的 `record.json` 同目录里的 `input.txt`，核对本集要点，再按[角色执行说明](../mm-write-short-drama/references/showrunner-operations.md#实际角色执行与返回)提交候选稿。首读后可把本集结尾与下集开头并排读，检查人物为什么接着做这件事。
 
+- **交一整集**才设 `wholeEpisode: true`。可填 `charsPerSecond` 和 `nonverbalSeconds`，分别为净口播字速和对白外独占秒数。只给目标时长时，简报不会倒推必写字数。
 - **只写一场**可以省略 `episodeFocus`。试写的 `targetSeconds` 为正整数。独立完结把 `ending` 改成 `closed` 并删除 `nextAction`。
 - **接续正式项目**要先满足原有批准条件。传入正整数 `episode` 指定集号，去掉 `targetSeconds`，使用项目已选时长。末集自动收束，不能要求 `serial` 或下集动作。返修沿用原任务范围。
 - **遇到 `episode input changed`**，核对已绑定的制作规格、集数计划和矩阵，再用新的 `requestId` 生成简报，或省略该字段让程序生成。只改矩阵其他集也会触发复核。详见[按集交接](../mm-write-short-drama/references/showrunner-operations.md#按集交接)。
 
 ### 用整集正文对照时长
 
-先将 `PROJECT` 设为已有完整剧本的作品目录，确保 `episodes/` 下有 `EP001.md` 等文件。上面的临时示例只建简报，不含正文。
+把 `PROJECT` 设为已有剧本的作品目录。上面的临时项目只有简报。可传目录、单集 Markdown 或按“第 N 集”分隔的合订稿。
 
 ```bash
-python3 mm-write-short-drama/scripts/screenplay_stats.py "$PROJECT/episodes" --target-seconds 70 --json
+python3 mm-write-short-drama/scripts/screenplay_stats.py "$PROJECT/episodes" --pacing --target-seconds 70
+python3 mm-write-short-drama/scripts/screenplay_stats.py "$PROJECT/episodes/EP001.md" --pacing --target-range 65 75 --chars-per-second 4 --nonverbal-seconds 18 --json
 ```
 
-`delta_seconds` 等于估算秒数减去目标秒数。例如 `+8` 表示估计多出 8 秒。用“姓名：台词”标注发言，动作行用 ▲ 或 △ 起头。带冒号的动作仍按动作统计。动作与对白可能同时发生，按集试读后再决定删改。
+第一条分列正文净字、净台词、口播和余秒。第二条假设每秒说 4 个净字，另有 18 秒必须在对白外发生。每集独占时间不同就分开核对。`planned_delta_seconds` 在目标区间内为零，低于下限为负，超过上限为正。没提供独占时间时不推测总时长。
+
+对白用“姓名：台词”，动作另起 ▲ 行。核证时对照[对白量与试排](../mm-write-short-drama/references/screenplay-pacing.md)，保留有作用的沉默。若仍偏薄，找出人物过早妥协的位置。只审核时不改正文。
+
+旧命令去掉 `--pacing`，仅用 `--target-seconds 70` 时仍按文件输出含标点的估算及 `delta_seconds`，供旧记录复查。
 
 ### 使用市场调研材料
 

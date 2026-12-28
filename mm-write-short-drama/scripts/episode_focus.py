@@ -3,15 +3,23 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 from pathlib import Path
 
 from production_specs import PLAN, SPECS
+import screenplay_stats
 
 MATRIX = '06-episode-matrix.csv'
 COLUMNS = ('episode_goal', 'start_state', 'opening_action', 'turn', 'in_episode_payoff',
            'ending_drive', 'end_state', 'next_action')
-FIELDS = {'promise', 'payoff', 'nextAction', 'ending', 'targetSeconds'}
+FIELDS = {'promise', 'payoff', 'nextAction', 'ending', 'targetSeconds',
+          'wholeEpisode', 'charsPerSecond', 'nonverbalSeconds'}
+
+
+def whole(focus):
+    """An episode number alone may refer to a single scene or a local edit."""
+    return isinstance(focus, dict) and focus.get('wholeEpisode') is True
 
 
 def _file(project, name):
@@ -41,6 +49,15 @@ def prepare(project, spec, formal):
         if key == 'targetSeconds':
             if formal or type(value) is not int or value < 1:
                 raise ValueError('targetSeconds needs positive trial seconds; formal uses production specs')
+        elif key == 'wholeEpisode':
+            if type(value) is not bool:
+                raise ValueError('wholeEpisode must be a boolean')
+        elif key in ('charsPerSecond', 'nonverbalSeconds'):
+            if not whole(focus):
+                raise ValueError(f'{key} needs wholeEpisode=true')
+            if (type(value) not in (int, float) or not math.isfinite(value) or
+                    value < 0 or (key == 'charsPerSecond' and value == 0)):
+                raise ValueError(f'invalid {key}')
         elif not isinstance(value, str) or not value.strip():
             raise ValueError('episodeFocus needs nonempty text')
     if 'ending' in focus and focus['ending'] not in ('serial', 'closed'):
@@ -78,6 +95,10 @@ def prepare(project, spec, formal):
                 row.pop('next_action', None)
             if row:
                 visible['matrix'] = row
+    if 'nonverbalSeconds' in visible:
+        upper = visible.get('duration', {}).get('maxSeconds', visible.get('targetSeconds'))
+        if upper is None or visible['nonverbalSeconds'] > upper:
+            raise ValueError('nonverbalSeconds requires a duration and cannot exceed its upper bound')
     return visible, inputs
 
 
@@ -89,9 +110,41 @@ def verify(inputs):
             raise ValueError('episode input changed; rebuild brief: '+name)
 
 
+def _pacing_options(focus):
+    """Reuse the duration frozen into this writer's brief, even for a late return."""
+    options = {}
+    duration = focus.get('duration', {})
+    target = duration.get('targetSeconds', focus.get('targetSeconds'))
+    if target is not None:
+        options['target_seconds'] = target
+    elif duration:
+        options['target_range'] = (duration['minSeconds'], duration['maxSeconds'])
+    if 'charsPerSecond' in focus:
+        options['chars_per_second'] = focus['charsPerSecond']
+    if 'nonverbalSeconds' in focus:
+        options['nonverbal_seconds'] = focus['nonverbalSeconds']
+    return options
+
+
+def candidate_pacing(focus, text):
+    episodes = screenplay_stats.split_episodes(text)
+    if len(episodes) > 1:
+        return {'warning': '候选含多集，请按集复核，不合并计算单集时长。'}
+    return screenplay_stats.pacing_report(episodes[0][1] if episodes else text, **_pacing_options(focus))
+
+
 def guidance(focus):
-    # Keep a short scene a short scene even if the context describes a whole episode.
-    direction = '整集信息只供定位，不扩大本场范围。让选择产生看得见的后果。揭底前核对在场者和听者已知的事，人物要有理由开口。时长按整集估算，留出演员反应。'
+    if whole(focus):
+        direction = ('本次交一整集，局改只动授权行。若转折太快，补出对手的试探、还价或拒绝怎样改变下一步。'
+                     '保留有作用的沉默。动作描述字数不折秒，与对白同步的动作不另计时。')
+        if 'nonverbalSeconds' in focus:
+            plan = screenplay_stats.pacing_report('', **_pacing_options(focus))
+            low, high = plan['spoken_budget_min'], plan['spoken_budget_max']
+            budget = str(low) if low == high else f'{low}–{high}'
+            direction += f'按本次语速和独占时间假设，净口播约 {budget} 字，仅供试排，不凑字。'
+    else:
+        direction = '整集信息只供定位，不扩大本场范围。时长按整集估算，留出演员反应。'
+    direction += '让选择产生看得见的后果。揭底前核对在场者和听者已知的事，人物要有理由开口。'
     if focus.get('ending') == 'closed':
         direction += '按本作结局收住，不另设续集任务。'
     elif focus.get('ending') == 'serial' or focus.get('nextAction') or focus.get('matrix', {}).get('next_action'):

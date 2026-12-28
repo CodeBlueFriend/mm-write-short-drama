@@ -15,6 +15,7 @@ import time
 import uuid
 
 import creative_workflow as creative
+import episode_focus
 
 HERE = Path(__file__).resolve().parent
 INTENTS = ('trial', 'diagnosis', 'revision', 'continuation', 'story_change', 'recognition', 'development')
@@ -306,11 +307,13 @@ def request_task(project, spec):
             brief_spec = {k:v for k,v in spec.items() if k in (
                 'request','scene','stopAt','episode','episodeFocus','facts','knowledge','mustKeep','freeSpace',
                 'intentionalUnknown','missingFacts','missingPreviousReason','sources','styleReference','character','sceneType')}
-            if intent == 'revision' and origin:
-                previous = origin.get('episodeRequest', origin['spec'])
+            if intent == 'revision':
+                previous = origin.get('episodeRequest', origin['spec']) if origin else {}
+                if episode_focus.whole(brief_spec.get('episodeFocus')) and not episode_focus.whole(previous.get('episodeFocus')):
+                    raise ValueError('local revision cannot expand to a whole episode')
                 for key in ('episode', 'episodeFocus'):
                     if key in previous:
-                        if key in brief_spec and brief_spec[key] != previous[key]:
+                        if key in brief_spec and encoded(brief_spec[key]) != encoded(previous[key]):
                             raise ValueError('local revision cannot change episode or its remit')
                         brief_spec[key] = previous[key]
                 if 'episode' in previous:
@@ -322,7 +325,7 @@ def request_task(project, spec):
             if current_work and 'sources' not in brief_spec:
                 brief_spec['sources'] = current_work['profile']['sources']
             brief_spec.setdefault('scene', spec['target'])
-            brief_spec.setdefault('stopAt', '本场结束')
+            brief_spec.setdefault('stopAt', '本集结束' if episode_focus.whole(brief_spec.get('episodeFocus')) else '本场结束')
             brief_spec['scope'] = 'formal' if formal else 'trial'
             brief = creative.build_brief(project, project/'.drama/creative', brief_spec)
             writer_input = creative.verify_brief(brief)
@@ -453,10 +456,15 @@ def result(project, task, body, execution, status='complete', plan=None):
     else:
         keep = []
         writer_id = None
-    return receipt(project,'results',dict(task=str(Path(task).resolve()),role=r['role'],status=status,
+    data = dict(task=str(Path(task).resolve()),role=r['role'],status=status,
         execution=execution,writerId=writer_id,mustKeep=keep,sha256=sha(body),
         literaryRound=r.get('literaryRound',0),literaryIssue=r.get('literaryIssue'),
-        currentAtReturn=fresh(project,task),productionApproval=False),{'text.md':body})
+        currentAtReturn=fresh(project,task),productionApproval=False)
+    if writer_id and r.get('brief'):
+        focus = read(r['brief'])['payload'].get('episodeFocus')
+        if episode_focus.whole(focus):
+            data['pacing'] = episode_focus.candidate_pacing(focus, body.decode('utf-8-sig'))
+    return receipt(project,'results',data,{'text.md':body})
 
 
 def first_read(project, task, body, execution):
@@ -484,6 +492,9 @@ def context(project, task, reading):
     if not fresh(project,task): raise ValueError('stale reading context')
     # Deliberately exclude writer methods until reviewer has submitted their own opinion.
     allowed={k:r['spec'][k] for k in ('request','facts','knowledge','mustKeep','sources','verification') if k in r['spec']}
+    candidate = read(r['before'])
+    if 'pacing' in candidate and candidate.get('sha256') == r['beforeHash']:
+        allowed['pacing'] = candidate['pacing']
     current_work = work(project)
     if current_work:
         allowed['work'] = current_work['profile']

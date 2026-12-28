@@ -123,7 +123,9 @@ def build_brief(project, root, spec):
     if focus:
         payload['episodeFocus'] = focus
         payload['episodeGuidance'] = episode_focus.guidance(focus)
-    text = '# 本场主笔简报\n\n'+json.dumps(payload,ensure_ascii=False,indent=2)+'\n\n直接返回本场正文，不附作者解释。\n'
+    unit = '本集' if episode_focus.whole(focus) else '本场'
+    text = (f'# {unit}主笔简报\n\n' + json.dumps(payload, ensure_ascii=False, indent=2)
+            + f'\n\n直接返回{unit}正文，不附作者解释。\n')
     return store(root,'briefs',dict(episode=episode, scope=scope, payload=payload, episodeInputs=inputs, inputHash=digest(text.encode())), {'input.txt':text.encode()})
 
 

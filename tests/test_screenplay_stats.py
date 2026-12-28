@@ -9,7 +9,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "mm-write-short-drama" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-from screenplay_stats import stats
+from screenplay_stats import pacing_report, stats
 
 
 class ScreenplayStatsTests(unittest.TestCase):
@@ -108,6 +108,71 @@ class ScreenplayStatsTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn(option, result.stderr)
                 self.assertEqual(result.stdout, "")
+
+    def test_pacing_separates_performance_from_description(self) -> None:
+        text = ("## 1-1 日 内 车站\n人物：甲、乙\n甲：慢点儿！\n"
+                "甲（电话）：（喘）我到了……\n乙：……\n▲她抬头。\n"
+                "字卡：未发车\n音效：铃响。\n旁白：晚了！\n")
+        row = pacing_report(text, chars_per_second=4, target_seconds=10)
+        self.assertEqual(row['spoken_by_speaker'], {'甲': 6, '旁白': 2})
+        self.assertEqual(row['speakers'], {'甲': 2, '旁白': 1})
+        self.assertEqual(row['dialogue_lines'], 3)
+        self.assertEqual(row['action_text_chars'], len('喘她抬头未发车铃响'))
+        self.assertEqual(row['body_chars'], len('慢点儿喘我到了她抬头未发车铃响晚了'))
+        self.assertEqual(row['speech_seconds'], 2)
+        self.assertEqual(row['remaining_min_seconds'], 8)
+        self.assertNotIn('planned_seconds', row)
+        self.assertNotIn('spoken_budget_min', row)
+
+    def test_punctuation_and_verbose_action_do_not_buy_screen_time(self) -> None:
+        short = "甲：不行。\n▲他摇头。"
+        long = "甲：不……行？！\n▲他摇头，盯着墙上写着的字：请耐心等待。"
+        options = dict(target_seconds=70, chars_per_second=4.2, nonverbal_seconds=15)
+        a, b = (pacing_report(t, **options) for t in (short, long))
+        self.assertGreater(b['body_chars'], a['body_chars'])
+        for key in ('spoken_chars', 'speech_seconds', 'planned_seconds', 'planned_delta_seconds'):
+            self.assertEqual(a[key], b[key])
+        self.assertEqual(a['spoken_budget_min'], 231)
+        self.assertEqual(a['planned_delta_seconds'], -54.5)
+
+    def test_pacing_range_silent_episode_and_overtime(self) -> None:
+        opts = dict(target_range=(6, 8), chars_per_second=2)
+        quiet = pacing_report("▲他把牌子翻了个面。", nonverbal_seconds=7, **opts)
+        self.assertEqual(quiet['spoken_chars'], 0)
+        self.assertEqual((quiet['spoken_budget_min'], quiet['spoken_budget_max']), (0, 2))
+        self.assertEqual(quiet['planned_delta_seconds'], 0)
+        for n, delta in ((10, -1), (12, 0), (15, 0), (16, 0), (18, 1)):
+            with self.subTest(n=n):
+                r = pacing_report("乙：" + "哎" * n, nonverbal_seconds=0, **opts)
+                self.assertEqual(r['remaining_max_seconds'], 8 - n / 2)
+                self.assertEqual(r['planned_delta_seconds'], delta)
+
+    def test_pacing_cli_splits_reading_copy_and_skips_metadata(self) -> None:
+        path = self.episode("# 试读\n作者：假的\n<!-- # 第三集\n甲：忽略。 -->\n"
+                            "## 第01集《楼下》\n## 本集控制信息\n甲：忽略。\n"
+                            "### 1-1 日 外 楼下\n甲：你来！\n## 本集连续性更新\n乙：忽略。\n"
+                            "## 第二集 车上\n### 2-1 夜 内 车里\n乙（语音）：快上车！\n"
+                            "## 改编记录\n原著：忽略。\n", "合订.md")
+        args = (path, '--pacing', '--chars-per-second', 2, '--target-range', 2, 3,
+                '--nonverbal-seconds', 1)
+        rows = json.loads(self.cli(*args, '--json').stdout)
+        self.assertEqual([(r['episode'], r['spoken_chars'], r['planned_seconds']) for r in rows],
+                         [('第01集', 2, 2), ('第二集', 3, 2.5)])
+        self.assertTrue(all(r['action_text_chars'] == 0 and r['scenes'] == 1 for r in rows))
+        self.assertEqual(self.cli(*args).stdout.count('2～3'), 2)
+
+    def test_pacing_cli_rejects_impossible_or_unspecified_budgets(self) -> None:
+        path = self.episode("甲：等等。")
+        for args in [('--target-range', 75, 60), ('--target-range', 0, 5),
+                     ('--target-range', 5, 'nan'), ('--nonverbal-seconds', 0),
+                     ('--target-seconds', 5, '--nonverbal-seconds', 6),
+                     ('--target-seconds', 5, '--nonverbal-seconds', -1),
+                     ('--target-seconds', 5, '--nonverbal-seconds', 'inf'),
+                     ('--target-seconds', 5, '--target-range', 5, 10)]:
+            with self.subTest(args=args):
+                result = self.cli(path, '--pacing', '--json', *args, check=False)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, '')
 
 
 if __name__ == "__main__":

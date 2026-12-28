@@ -43,6 +43,81 @@ class EpisodeFocusTests(unittest.TestCase):
         self.assertNotIn('PRIVATE',packet)
         review = self.task(intent='diagnosis',candidate=str(dispatched['output']),episodeFocus=focus)
         self.assertNotIn('藏起船票', hub.checked_file(review,'input.txt').decode())
+        self.assertNotIn('pacing', hub.read(dispatched['output']))
+
+    def test_whole_episode_counts_the_return_and_reveals_pacing_only_after_reading(self):
+        focus = dict(wholeEpisode=True, targetSeconds=70, charsPerSecond=4, nonverbalSeconds=17.5)
+        task = self.task(episode=1, episodeFocus=focus)
+        text = '# 第1集\n## 1-1 日 内 家\n甲：你去哪？\n▲她开门。\n乙（低声）：回家。'
+        runner = dict(argv=[sys.executable, '-c', f'print({text!r})'], writerId='fixture')
+        run = hub.execute(self.root, task, runner)
+        delivered = hub.checked_file(run['call'], 'input.txt').decode()
+        self.assertIn('210', delivered)
+        self.assertIn('本集结束', delivered)
+        self.assertNotIn('返回本场正文', delivered)
+        candidate = hub.read(run['output'])
+        pacing = candidate['pacing']
+        self.assertEqual(pacing['spoken_chars'], 5)
+        self.assertEqual(pacing['action_text_chars'], 3)
+        self.assertEqual(pacing['spoken_budget_min'], 210)
+        self.assertEqual(pacing['planned_seconds'], round(5 / 4 + 17.5, 1))
+        self.assertFalse(candidate['productionApproval'])
+        review = self.task(intent='diagnosis', candidate=run['output'])
+        packet = hub.checked_file(review, 'input.txt').decode()
+        self.assertIn('你去哪', packet)
+        for token in ('spoken_chars', '210', 'nonverbalSeconds', '17.5'):
+            self.assertNotIn(token, packet)
+        notes = hub.first_read(self.root, review, b'read', dict(mode='same_conversation'))
+        self.assertEqual(hub.context(self.root, review, notes)['verification']['pacing'], pacing)
+
+    def test_pacing_is_opt_in_and_never_aggregates_multiple_episodes(self):
+        author = dict(writerId='fixture')
+        scene = self.task(episodeFocus=dict(wholeEpisode=False, targetSeconds=70))
+        self.assertIn('本场结束', hub.checked_file(scene, 'input.txt').decode())
+        self.assertNotIn('pacing', hub.read(hub.result(self.root, scene, b'text', author)))
+        task = self.task(episodeFocus=dict(wholeEpisode=True))
+        plain = hub.read(hub.result(self.root, task, '甲：走。'.encode(), author))
+        self.assertEqual(plain['pacing']['spoken_chars'], 1)
+        self.assertNotIn('planned_seconds', plain['pacing'])
+        for status in ('needs_material', 'failed'):
+            self.assertNotIn('pacing', hub.read(hub.result(self.root, task, b'detail', author, status)))
+        merged = '# 第1集\n甲：走。\n# 第2集\n乙：快走。\n'.encode()
+        result = hub.result(self.root, task, merged, author)
+        self.assertEqual(hub.checked_file(result, 'text.md'), merged)
+        self.assertEqual(set(hub.read(result)['pacing']), {'warning'})
+
+    @patch('workflow_lib.writing_errors', return_value=[])
+    def test_whole_episode_uses_frozen_formal_range_and_single_target(self, _):
+        focus = dict(wholeEpisode=True, charsPerSecond=4, nonverbalSeconds=20)
+        original = self.task(scope='formal', episodeFocus=focus)
+        with self.assertRaises(ValueError):
+            self.task(scope='formal', episodeFocus=dict(focus, nonverbalSeconds=76))
+        (self.root/'.drama/production-specs.json').write_text(json.dumps(dict(
+            duration=dict(minSeconds=80, maxSeconds=80, targetSeconds=80))))
+        changed = self.task(scope='formal', episodeFocus=focus)
+        for task, current, budgets in ((original, False, (160, 220)), (changed, True, (240, 240))):
+            candidate = hub.read(hub.result(self.root, task, '甲：走。'.encode(), dict(writerId='fixture')))
+            self.assertEqual(candidate['currentAtReturn'], current)
+            pacing = candidate['pacing']
+            self.assertEqual((pacing['spoken_budget_min'], pacing['spoken_budget_max']), budgets)
+
+    def test_revision_recounts_the_whole_return_without_expanding_an_unmarked_scene(self):
+        author = dict(writerId='fixture')
+        before = '甲：走。\n乙：去哪？\n'.encode()
+        after = '甲：快走。\n乙：去哪？\n'.encode()
+        args = dict(intent='revision', allowedLines=[[1, 1]], writerId='fixture',
+                    readerFeeling='fixture', problem='fixture')
+        focus = dict(wholeEpisode=True, targetSeconds=70)
+        scene = hub.result(self.root, self.task(), before, author)
+        with self.assertRaises(ValueError):
+            self.task(**args, candidate=str(scene), episodeFocus=focus)
+        full = hub.result(self.root, self.task(episodeFocus=focus), before, author)
+        revision = self.task(**args, candidate=str(full))
+        updated = hub.read(hub.result(self.root, revision, after, author))
+        self.assertEqual(hub.read(full)['pacing']['spoken_chars'], 3)
+        self.assertEqual(updated['pacing']['spoken_chars'], 4)
+        self.assertEqual(updated['pacing']['target_max_seconds'], 70)
+        self.assertNotIn('planned_seconds', updated['pacing'])
 
     def test_revision_keeps_context_and_retry_identity(self):
         original = self.task(episode=1,episodeFocus=dict(ending='closed',payoff='划掉名字'))
@@ -73,6 +148,17 @@ class EpisodeFocusTests(unittest.TestCase):
                       dict(targetSeconds=-1),dict(ending='maybe'),dict(rank='spoiler'),dict(payoff=' ')]:
             with self.subTest(focus=focus), self.assertRaises(ValueError):
                 self.task(episodeFocus=focus)
+
+    def test_invalid_pacing_assumptions(self):
+        focus = dict(wholeEpisode=True, targetSeconds=70)
+        for invalid in [dict(wholeEpisode=1), dict(wholeEpisode='true'), dict(charsPerSecond=4),
+                        dict(nonverbalSeconds=1), dict(wholeEpisode=True, nonverbalSeconds=0),
+                        dict(focus, charsPerSecond=True), dict(focus, charsPerSecond=0),
+                        dict(focus, charsPerSecond=float('inf')), dict(focus, nonverbalSeconds=-1),
+                        dict(focus, nonverbalSeconds=70.1), dict(focus, nonverbalSeconds=False),
+                        dict(focus, nonverbalSeconds=float('nan'))]:
+            with self.subTest(focus=invalid), self.assertRaises(ValueError):
+                self.task(episodeFocus=invalid)
 
     @patch('workflow_lib.writing_errors', return_value=[])
     def test_formal_selective_input_and_change_detection(self, _):
