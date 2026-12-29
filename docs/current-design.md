@@ -1,16 +1,25 @@
 # 当前架构与创作质量重构设计
 
-本文记录当前源码设计。发布基线为 2026-12-28 发布的 [v1.5.0](versions/v1.5.md)。[使用说明](usage.md)提供可运行的示例。[市场对照](market-and-episodes.md)记录设计依据与验证范围。历史设计见 [v1.1 知识库设计](knowledge-base-design-v1.1.md)。
+本文对应 2026-12-29 发布的 [v1.6.0](versions/v1.6.md)。[使用说明](usage.md)提供可运行的示例。[市场对照](market-and-episodes.md)记录设计依据与验证范围。历史设计见 [v1.1 知识库设计](knowledge-base-design-v1.1.md)。
 
-## 整集试排与候选回执（尚未发布）
+## 整集试排与候选回执
 
-[优化方案与验证](episode-pacing.md)说明新增的字数和试排口径。`episodeFocus.wholeEpisode=true` 将交付单位标成一整集。集号仅用于定位，单独提供集号、时长或矩阵不会把场次变成整集。正式时长沿用制作规格，局改不能借此扩大许可范围。
+`episodeFocus.wholeEpisode=true` 表示这次要交完整一集。只提供集号、时长或矩阵时，主笔仍按请求写指定片段。单场任务不能在局部返修时扩成整集。
 
-主笔简报按本集或本场选择停止点。完整单集候选返回时，用该简报冻结的速度假设和时间范围统计本次正文，`pacing` 与候选哈希同存。独立首读只接收可见文本，登记读感后，核证材料才带上对应版本的试排结果。未给对白外独占时间时只列净台词、口播和余量。该信息不改变项目批准状态。
+| 阶段 | 组件与输入 | 输出及可见范围 |
+|---|---|---|
+| 确认范围 | [showrunner.request_task](../mm-write-short-drama/scripts/showrunner.py) 读取任务和返修来源 | 整集默认到本集结束，单场默认到本场结束。显式 `stopAt` 优先 |
+| 生成简报 | [episode_focus.prepare](../mm-write-short-drama/scripts/episode_focus.py) 和 [creative_workflow.build_brief](../mm-write-short-drama/scripts/creative_workflow.py) | 试写用请求时长，正式稿用项目规格。指定独占时间后才向主笔给出参考字数 |
+| 保存候选 | [showrunner.result](../mm-write-short-drama/scripts/showrunner.py) 读取该次简报和返回的正文 | 整集主笔成功返回时，将 `pacing` 与正文哈希保存在同一回执。多集混交保留原文，只附拆分提示 |
+| 匿名首读与核证 | `first_read` 保存读者意见，`context` 校验任务和版本 | 首读只见正文和指定前文。之后才能读取同版候选的 `verification.pacing`，统计不改变批准状态 |
+
+[试排模块](../mm-write-short-drama/scripts/screenplay_stats.py)供主笔简报、候选回执和命令行共用。它先从可见正文分出发声文本和动作等文字。净台词字数除以假设字速得到口播秒数。对白外独占时间只计不能同步完成的部分。未提供时保留未知，显式给 `0` 表示假设所有动作都能与台词同时完成。
+
+直接分析合订稿时，`--pacing` 先按集标题拆分。通过中枢提交候选时，一次任务对应一集。两种入口的验证边界见[篇幅与试排设计](episode-pacing.md)。
 
 ## 按集交接与输入复核
 
-总编剧把本场的写作请求、相关事实与选读的知识卡装进简报。v1.5.0 在这个环节加入整集信息。整集信息帮助主笔判断本场该走到哪里，局改仍以创作者划定的范围为准。
+总编剧把写作请求、相关事实和选读的知识卡装进简报。单场也可以参考分集信息，局改以创作者划定的范围为准。
 
 | 环节 | 实现与数据流 | 边界 |
 |---|---|---|

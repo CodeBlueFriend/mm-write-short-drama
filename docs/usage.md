@@ -1,6 +1,6 @@
 # 短剧编剧使用说明
 
-发布基线为 [v1.5.0](versions/v1.5.md)。以下 `wholeEpisode` 与 `--pacing` 需要本次更新后的源码或本机技能。若使用 v1.5.0 正式包，可省略新增字段，旧统计命令仍可用。
+本手册对应 [v1.6.0](versions/v1.6.md)。想核对稿子能否演满一集，可以直接说“按每集 70 秒审核这份合订稿，分开报台词和动作。指出哪一次让步来得太快，哪一次停顿值得保留，先不改稿”。
 
 以下命令从仓库根目录运行。直接在 Codex 对话里立项、续写或审稿，可从 [项目首页](../README.md) 选择示例。独立试戏、局改和仅审核使用主入口直接返回候选结果，无需初始化或经过下述正式交付门；采纳后再按正式项目流程纳入。
 
@@ -27,6 +27,8 @@ cat > "$PROJECT/request.json" <<'JSON'
   "episode": 1,
   "episodeFocus": {
     "wholeEpisode": true,
+    "charsPerSecond": 4,
+    "nonverbalSeconds": 18,
     "ending": "serial",
     "targetSeconds": 70,
     "promise": "母亲肯不肯还钥匙",
@@ -38,27 +40,53 @@ JSON
 python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" request --spec "$PROJECT/request.json"
 ```
 
-查看返回的 `record.json` 同目录里的 `input.txt`，核对本集要点，再按[角色执行说明](../mm-write-short-drama/references/showrunner-operations.md#实际角色执行与返回)提交候选稿。首读后可把本集结尾与下集开头并排读，检查人物为什么接着做这件事。
+返回的 `task` 指向 `record.json`。打开同目录的 `input.txt`，应看到“本集结束”和约 208 字的净台词参考量。这里假设 70 秒里有 18 秒留给不能与对白同时发生的动作，余下 52 秒按每秒 4 字试算。接下来按[角色执行说明](../mm-write-short-drama/references/showrunner-operations.md#实际角色执行与返回)提交候选稿。首读后可把本集结尾与下集开头并排读，检查人物为什么接着做这件事。
 
-- **交一整集**才设 `wholeEpisode: true`。可填 `charsPerSecond` 和 `nonverbalSeconds`，分别为净口播字速和对白外独占秒数。只给目标时长时，简报不会倒推必写字数。
-- **只写一场**可以省略 `episodeFocus`。试写的 `targetSeconds` 为正整数。独立完结把 `ending` 改成 `closed` 并删除 `nextAction`。
+- **交一整集**才设 `wholeEpisode: true`。可填 `charsPerSecond` 和 `nonverbalSeconds`，分别为净口播字速和对白外独占秒数。字速须大于零，独占时间须在零和目标上限之间。拿不准独占时间时省略该字段，填 `0` 表示所有动作都与台词同步。
+- **只写一场**可以省略 `episodeFocus`。从单场改写整集时请新建任务，移除旧的 `scene` 和 `stopAt` 限制，更新 `request` 和 `target`。试写的 `targetSeconds` 为正整数。独立完结把 `ending` 改成 `closed` 并删除 `nextAction`。
 - **接续正式项目**要先满足原有批准条件。传入正整数 `episode` 指定集号，去掉 `targetSeconds`，使用项目已选时长。末集自动收束，不能要求 `serial` 或下集动作。返修沿用原任务范围。
 - **遇到 `episode input changed`**，核对已绑定的制作规格、集数计划和矩阵，再用新的 `requestId` 生成简报，或省略该字段让程序生成。只改矩阵其他集也会触发复核。详见[按集交接](../mm-write-short-drama/references/showrunner-operations.md#按集交接)。
 
 ### 用整集正文对照时长
 
-把 `PROJECT` 设为已有剧本的作品目录。上面的临时项目只有简报。可传目录、单集 Markdown 或按“第 N 集”分隔的合订稿。
+已有剧本时，把 `PROJECT` 设为作品目录。传目录只扫描该层的 `EP数字.md`，例如 `EP001.md`。要分析合订稿，直接传 Markdown 文件路径，各集用“第 N 集”标题分开。单集文件没有集标题时，整份按一集统计。
 
 ```bash
 python3 mm-write-short-drama/scripts/screenplay_stats.py "$PROJECT/episodes" --pacing --target-seconds 70
 python3 mm-write-short-drama/scripts/screenplay_stats.py "$PROJECT/episodes/EP001.md" --pacing --target-range 65 75 --chars-per-second 4 --nonverbal-seconds 18 --json
 ```
 
-第一条分列正文净字、净台词、口播和余秒。第二条假设每秒说 4 个净字，另有 18 秒必须在对白外发生。每集独占时间不同就分开核对。`planned_delta_seconds` 在目标区间内为零，低于下限为负，超过上限为正。没提供独占时间时不推测总时长。
+第一条按每秒 4.2 个净台词字试算，列出目标时间中还剩多少秒可供表演。第二条把时长设为 65 至 75 秒，假设有 18 秒留给对白外的动作。按每秒 4 字试算，这一集约能容纳 188 至 228 个净台词字。每集独占时间不同就分开运行。
 
-对白用“姓名：台词”，动作另起 ▲ 行。核证时对照[对白量与试排](../mm-write-short-drama/references/screenplay-pacing.md)，保留有作用的沉默。若仍偏薄，找出人物过早妥协的位置。只审核时不改正文。
+| 需要核对什么 | JSON 字段 | 读法 |
+|---|---|---|
+| 哪些字要说出口 | `spoken_chars`、`action_text_chars`、`body_chars` | 分别为净台词、动作等净字、两者合计。角色名、空格和标点不计入 |
+| 口播还剩多少时间 | `speech_seconds`、`remaining_min_seconds`、`remaining_max_seconds` | 余秒是目标上下限各自减去口播的结果。上限余秒为负表示光说话就已超时 |
+| 依假设能否演满 | `planned_seconds`、`planned_delta_seconds` | 只有给出独占时间才提供。偏差在区间内为零，低于下限为负，超过上限为正 |
 
-旧命令去掉 `--pacing`，仅用 `--target-seconds 70` 时仍按文件输出含标点的估算及 `delta_seconds`，供旧记录复查。
+演员边说边做的动作只计超出对白的部分。语音和旁白按发声统计，数字、外语和读屏时间要根据实际读法复核。见[对白量与试排](../mm-write-short-drama/references/screenplay-pacing.md)。
+
+### 用一份临时合订稿验证安装
+
+以下示例可独立运行。两集只用来检查计数，试完不会改已有项目。输出应为两行，净台词分别为 3 字和 4 字。第一集的纸条只计动作文字。
+
+```bash
+DEMO_DIR="$(mktemp -d)"
+cat > "$DEMO_DIR/试排.md" <<'DRAFT'
+# 第1集《留灯》
+## 1-1 夜 内 门厅
+人物：阿宁
+▲ 纸条上写着：别关灯。
+阿宁：回来了。
+# 第2集《等门》
+## 2-1 夜 内 门厅
+人物：阿宁
+阿宁（语音）：还没睡啊？
+DRAFT
+python3 mm-write-short-drama/scripts/screenplay_stats.py "$DEMO_DIR/试排.md" --pacing --target-seconds 70
+```
+
+旧脚本只用 `--target-seconds 70` 时，仍按文件输出含标点的篇幅估算与 `delta_seconds`。旧值供历史对照，不能与 `planned_delta_seconds` 混用。
 
 ### 使用市场调研材料
 
@@ -313,7 +341,7 @@ python3 "$SKILL_DIR/scripts/export_screenplay_docx.py" \
 
 - `index_source.py`：索引原著，记录文件hash与章节/行号；
 - `validate_project.py`、`validate_state.py`：检查文件、字段、依赖和状态；
-- `screenplay_stats.py`：检查场数、对白与粗估时长，不能替代朗读；
+- `screenplay_stats.py --pacing` 分集核对正文、净台词、口播和独占时间。
 - `import_book_capabilities.py`：隔离导入、核查后启用、显式迁移旧六卡；
 - `search_knowledge.py --format context`：查询落笔需要的完整执行字段；
 - `validate_knowledge.py`：核来源hash、能力版本与索引。
@@ -366,7 +394,7 @@ python3 "$SKILL_DIR/scripts/screenplay_stats.py" ./projects/my-drama/episodes
 python3 "$SKILL_DIR/scripts/screenplay_stats.py" ./projects/my-drama/episodes --json
 ```
 
-统计场次、对白行/字数、动作字数、说话角色和粗略时长。时长只是异常检测信号，不替代朗读、表演节奏和剪辑判断。
+以上两条命令保留原有统计口径。写作和审稿请使用[整集试排](#用整集正文对照时长)，并用演员试读校准字速。
 
 所有脚本的完整参数均可用 `--help` 查看。
 

@@ -33,14 +33,18 @@ request示例：
 
 intent可为trial、diagnosis、revision、continuation、story_change、recognition。关键词推断仅覆盖常见例子，语义有歧义由总编剧显式传intent。相同requestId及相同输入返回同一任务；同ID换输入拒绝。字段scope仅trial/formal，continuation恒按正式门检查；正式候选的局改或审稿继承正式依赖。来源与末场组装复用 [旧简报协议](production-workflow.md)，管理答案不会自动进入主笔输入。
 
-返回task路径、role和intent。task目录的 `input.txt` 是该角色的材料；record含管理版本，留给总编剧。writer只见本场简报；reviewer首读只见匿名正文及 `audienceSources` 指定的观众已看前文，不含facts解释、排名或主笔卡日志。
+返回task路径、role和intent。task目录的 `input.txt` 是该角色的材料；record含管理版本，留给总编剧。主笔只见本次简报。审稿首读只见匿名正文及 `audienceSources` 指定的观众已看前文，不含facts解释、排名或主笔卡日志。
 
 ## 按集交接
 
-试写一集可在同一份 request 中加入以下字段。单场试戏可全部省略。总编剧根据用户原话和本作安排填写，无须让用户填表。
+试写整集时使用独立的请求。上面的单场示例写了 `stopAt`，沿用它会让主笔提前停下。改为整集时请同步更新任务内容和目标，移除旧的场次限制，并换用新的 `requestId` 或省略它。以下示例由总编剧按用户原话和本作安排填写。
 
 ```json
 {
+  "request": "试写完整第一集。师傅退休前，徒弟第一次在末班车上报站。",
+  "target": "EP001",
+  "intent": "trial",
+  "scope": "trial",
   "episode": 1,
   "episodeFocus": {
     "wholeEpisode": true,

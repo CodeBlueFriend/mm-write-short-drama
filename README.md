@@ -2,13 +2,13 @@
 
 可以先试写一场，或只改手里的几句对白。正式新项目第一步由用户选择AI或真人，选完立即选择创作来源，再了解题材等需求、选择单集时长和期望集数，随后把故事讲到结局，审过底稿和大纲，等创作者明确确认这一版，再分批写成可表演的短剧。每批交付一个含完整项目介绍的 Word；正文审读、事实复核和导出实物验收都对应实际文件版本。
 
-当前正式版为 [v1.5.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.5.0)。这一版让主笔知道本集要兑现什么、留给下一集什么，并在收官时把故事写完。可以用整集正文对照目标时长，也可以核对市场调研里哪些材料真正读到了。
+当前正式版为 [v1.6.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.6.0)。写一整集时，主笔会收到本集的任务和停止位置。审稿时可以分别查看净台词、口播时间，以及留给动作和读屏的时间。已写好的多集合订稿也能逐集试排。
 
-[安装技能](#安装与升级) · [先试一场](#先试一场) · [五书方法与来源](#五书方法与来源) · [命令行手册](docs/usage.md) · [v1.5 升级说明](docs/versions/v1.5.md) · [交流与反馈](#交流与反馈)
+[安装技能](#安装与升级) · [先试一场](#先试一场) · [五书方法与来源](#五书方法与来源) · [命令行手册](docs/usage.md) · [v1.6 升级说明](docs/versions/v1.6.md) · [交流与反馈](#交流与反馈)
 
 > 试写一集七十秒的真人短剧。女儿来取回钥匙，母亲当场还给她。让女儿自己发现母亲昨夜在楼道里坐了一宿。接着只写下一集的第一个动作。
 
-源码更新（尚未发布）支持[按整集试排](docs/usage.md#用整集正文对照时长)。感觉稿子字少时，可以直接说“逐集报正文净字和净台词，找一处值得多写的交锋，也指出哪次停顿该留”。[优化方案与验证](docs/episode-pacing.md)
+手里已有剧本，可以直接说“这三集每集目标 70 秒。我觉得字有点少，先别改稿。逐集看看哪一段交锋值得多写，哪一次停顿应该留。”[按整集试排](docs/usage.md#用整集正文对照时长) · [优化方案与验证](docs/episode-pacing.md)
 
 ## 架构设计与使用说明
 
@@ -137,10 +137,10 @@ codex plugin add mm-write-short-drama@short-drama
 
 ### 通过技能安装器安装正式版
 
-在 Codex 粘贴以下指令，安装固定版本 [v1.5.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.5.0)：
+在 Codex 运行下面的指令即可安装 [v1.6.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.6.0) 固定版本。
 
 ```text
-$skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree/v1.5.0/mm-write-short-drama 安装技能
+$skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree/v1.6.0/mm-write-short-drama 安装技能
 ```
 
 五书方法摘要、状态与交付工具、可选 Humanizer 兼容规则和校验器随技能分发。打开存放素材和剧本的工作区，输入 `$mm-write-short-drama` 再说你想做什么。找不到技能时重新开启 Codex。[Codex 技能文档](https://developers.openai.com/codex/skills#install-curated-skills-for-local-use)
@@ -149,7 +149,7 @@ $skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree
 <summary>从 GitHub 手动安装</summary>
 
 ```bash
-git clone --depth 1 --branch v1.5.0 \
+git clone --depth 1 --branch v1.6.0 \
   https://github.com/CodeBlueFriend/mm-write-short-drama.git
 mkdir -p "$HOME/.agents/skills/mm-write-short-drama"
 cp -R mm-write-short-drama/mm-write-short-drama/. "$HOME/.agents/skills/mm-write-short-drama/"
@@ -163,7 +163,7 @@ cp -R mm-write-short-drama/mm-write-short-drama/. "$HOME/.agents/skills/mm-write
 
 运行需要 Python 3.10+；Word 导出需 `python-docx`，渲染验收另需可用文档渲染器、Pillow 及 PyMuPDF 或 pypdf。在 Codex 中优先使用工作区提供的 Python。缺包时可按 [依赖清单](mm-write-short-drama/scripts/requirements-word.txt) 准备项目环境。正式交付须通过实际渲染包装器和逐页检查，Word 或 LibreOffice 手工打开不能替代发布记录。
 
-润色默认 `local` 按需局改，可选 `off` 原样复核；`full` 只在项目明确选择后使用。内置 `polish_guard.py` 记录逐差异和最终事实复核。随包 Humanizer 或外部适配器可作为项目唯一改写来源，不重复全量润色；其旧校验记录不能代替当前语义复核。[润色规则](mm-write-short-drama/references/humanizer-adapter.md) · [v1.5 升级说明](docs/versions/v1.5.md) · [完整变更记录](CHANGELOG.md)
+润色默认 `local` 按需局改，可选 `off` 原样复核；`full` 只在项目明确选择后使用。内置 `polish_guard.py` 记录逐差异和最终事实复核。随包 Humanizer 或外部适配器可作为项目唯一改写来源，不重复全量润色；其旧校验记录不能代替当前语义复核。[润色规则](mm-write-short-drama/references/humanizer-adapter.md) · [v1.6 升级说明](docs/versions/v1.6.md) · [完整变更记录](CHANGELOG.md)
 
 ## 常见请求
 
@@ -464,7 +464,7 @@ python3 "$SKILL_DIR/scripts/export_screenplay_docx.py" \
 
 - `index_source.py`：索引原著，记录文件hash与章节/行号；
 - `validate_project.py`、`validate_state.py`：检查文件、字段、依赖和状态；
-- `screenplay_stats.py`：检查场数、对白与粗估时长，不能替代朗读；
+- `screenplay_stats.py --pacing` 分集统计正文和净台词，按给定的语速与独占时间试排。
 - `import_book_capabilities.py`：隔离导入、核查后启用、显式迁移旧六卡；
 - `search_knowledge.py --format context`：查询落笔需要的完整执行字段；
 - `validate_knowledge.py`：核来源hash、能力版本与索引。
@@ -492,7 +492,7 @@ python3 tests/validate_seeded_knowledge.py
 | 刚装好，想照着提示词试跑 | [可复制的测试提示](docs/test-prompts.md) |
 | 想直接管理状态、索引、校验与导出 | [命令行使用手册](docs/usage.md) |
 | 想维护个人写作知识库 | [知识库目录与维护](knowledge-base/README.md) |
-| 正在升级或接手旧项目 | [v1.5 安装与升级说明](docs/versions/v1.5.md) |
+| 正在升级或接手旧项目 | [v1.6 安装与升级说明](docs/versions/v1.6.md) |
 | 想读工作流、脚本、状态和依赖设计 | [工作流设计](docs/current-design.md) |
 | 想看以前的版本 | [完整变更记录](CHANGELOG.md) · [v1.2.1](docs/versions/v1.2.1.md) · [v1.2](docs/versions/v1.2.md) · [v1.1](docs/versions/v1.1.md) · [v1.0](docs/versions/v1.0.md) |
 
