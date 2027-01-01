@@ -1,10 +1,72 @@
 # 短剧编剧使用说明
 
-本手册对应 2027-01-01 发布的 [v3.0.0](versions/v3.0.md)。想核对稿子能否演满一集，可以直接说“按每集 70 秒审核这份合订稿，分开报台词和动作。指出哪一次让步来得太快，哪一次停顿值得保留，先不改稿”。
+本手册对应 2027-01-02 发布的 [v3.1.0](versions/v3.1.md)。[复核一场戏](#复核一场戏里的转折) · [试写一集](#在临时项目中生成主笔简报) · [按段试排](#按段复核反应和动作) · [正式项目](#正式项目工作流) · [架构设计](current-design.md)
 
-以下命令从仓库根目录运行。直接在 Codex 对话里立项、续写或审稿，可从 [项目首页](../README.md) 选择示例。独立试戏、局改和仅审核使用主入口直接返回候选结果，无需初始化或经过下述正式交付门；采纳后再按正式项目流程纳入。
+直接在 Codex 对话里立项、续写或审稿即可，示例见[项目首页](../README.md)。下文命令从仓库根目录运行。试戏、局改和仅审核无需初始化整季。正式项目仍要经过创作者确认、审稿和交付检查。
 
-本版支持[模型按情境选卡](../mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。本仓库新会话和三个角色请求 6.3 / max。其他项目只装 Skill 时沿用该项目模型。卡库不在作品上级目录时，给 catalog 或 lookup 加 --kb 指向个人库。
+本仓库会话和三个角色请求 6.3 / max。其他项目只装技能时沿用该项目模型。可[按难题选卡](../mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)，也可直接交独立稿。卡库不在作品上级目录时，给 `catalog` 或 `lookup` 加 `--kb` 指向个人库。
+
+## 复核一场戏里的转折
+
+可以直接说“这场他答应得太快了。先读正文，再从两人的来意、接话和态度变化找原因，暂时别改”。总编剧先保留首读感受，再把疑点放回对话，检查人物听到了什么、为什么愿意做、又凭什么知道具体该做什么。只想试写一场时，不需要建整季档案。
+
+主笔写完后，可以遮住下一句，试着从对手的处境往下接。人物认了错，愿意付出多大代价？想帮忙，又从哪里知道怎么帮？返修时把新旧两段分别读到双方下一次选择，听听改顺了一个人的话，有没有剪掉另一个人改主意的理由。
+
+### 已有首读回执时定位原句
+
+启用中枢后，先把审稿任务的 `input.txt` 交给读者，只看匿名正文和观众已知的前文。用 `first-read` 保存实际笔记，再用 `context` 复核。将 `SKILL_DIR` 和 `PROJECT` 指向技能目录和作品目录，`REVIEW_TASK` 与 `READING` 分别指向这次审稿任务和首读回执的 `record.json` 文件。
+
+```sh
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" context \
+  --task "$REVIEW_TASK" --reading "$READING" --quote '你先走'
+```
+
+- `--quote` 按单行原文片段定位。多行匹配时，加 `--line` 和原稿行号。也可只给 `--line`。从第 1 行算起，空行也计数。两个参数并用时须指向同一行。
+- `sceneCheck` 供二读时参考。传入定位参数后，`exchange` 另列目标行及前后各至多两条非空台词或动作。程序跳过人物表、注释和控制信息，遇到正式场头即停。自由格式稿件和相隔较远的前因仍需回看原场。
+- 指定 `audienceSources` 提供前情时，程序会对照完整原文件检查可见范围。若选中维护段或跨行注释中的内容，请重新选择只含正文的起止行再提交。
+- 读者判断是有意回避、默契还是漏写反应。片段不扩大局改授权。审稿报告里的保留句和问题引文须来自演员可见的正文。详见[主笔复读方法](../mm-write-short-drama/references/scene-and-dialogue.md#从对手那边再听一遍)和[审稿命令](../mm-write-short-drama/references/showrunner-operations.md#审稿的两步与知识检索)。
+
+### 在临时项目里复核一句重复的对白
+
+下面的示例只演示本地命令。它用预填的同会话笔记走一遍首读登记，不调用模型，不计作独立盲评。运行结束后临时项目自动清理。
+
+```sh
+python3 -B - <<'PY'
+import json, subprocess, sys, tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as tmp:
+    work = Path(tmp)
+    def run_hub(*args):
+        cmd = [sys.executable, "-B", "mm-write-short-drama/scripts/showrunner.py", tmp, *args]
+        return json.loads(subprocess.check_output(cmd))
+
+    run_hub("configure", "--enabled", "yes")
+    (work / "scene.md").write_text("""## 1-1 夜 内 裁缝铺
+小冬：你先走。
+阿满：我走了谁给你穿针？
+小冬把线头捻了两遍，没穿进去。
+小冬：你先走。
+阿满把三根穿好线的针扎进针包，拎起书包。
+""", encoding="utf-8")
+    spec = work / "spec.json"
+    spec.write_text(json.dumps({"path": "scene.md"}), encoding="utf-8")
+    draft = run_hub("import-draft", "--spec", spec)
+    spec.write_text(json.dumps({"intent": "diagnosis", "target": "1-1", "request": "只审稿",
+                                "candidate": draft, "reviewerCards": False}), encoding="utf-8")
+    task = run_hub("request", "--spec", spec)["task"]
+    print(Path(task).with_name("input.txt").read_text(encoding="utf-8"))
+    notes, mode = work / "notes.txt", work / "mode.json"
+    notes.write_text("第二次说你先走，我开始怀疑小冬是怕阿满看见。", encoding="utf-8")
+    mode.write_text(json.dumps({"mode": "same_conversation"}), encoding="utf-8")
+    receipt = run_hub("first-read", "--task", task, "--file", notes, "--execution", mode)
+    result = run_hub("context", "--task", task, "--reading", receipt, "--quote", "你先走", "--line", "5")
+    for row in result["exchange"]["rows"]:
+        print(row["line"], row["text"])
+PY
+```
+
+末尾应显示第 3 至 6 行。第 5 行仍是“你先走”，但这次阿满看见小冬穿不进针。让读者先说这两句听起来有何不同，再决定该不该删。去掉最后一次调用里的 `"--line", "5"`，就能看到重复引文提示，候选行号为 2 和 5。
 
 ## V3.0 本机扩展
 
@@ -228,7 +290,7 @@ python3 mm-write-short-drama/scripts/screenplay_stats.py "$DEMO_DIR/试排.md" -
 
 ## 先确认当前能用什么
 
-原生产命令保持v1.3.0接口；新增实验入口 `creative_workflow.py` 已实现，详见 [可执行生产流程](../mm-write-short-drama/references/production-workflow.md)。项目默认legacy，显式启用lightweight后使用按场简报和独立发稿；随时回退。快照、文学选稿、受限返修、偏好与匿名实验均有实际CLI。它们不替代正式批准，也不自动更换默认模型。
+原有生产命令继续可用。[创作实验工具](../mm-write-short-drama/references/production-workflow.md)默认沿用 `legacy`，显式启用 `lightweight` 后可按场生成简报并独立发稿。这个设置与 `showrunner.py` 的中枢开关分开管理。快照、选稿、受限返修和匿名实验均不授予正式批准，也不自动更换模型。
 
 | 你要做什么 | 当前操作 | 边界 |
 |---|---|---|

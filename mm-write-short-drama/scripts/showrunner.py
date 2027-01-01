@@ -499,7 +499,42 @@ def reading_for(project, task, reading):
     return data
 
 
+def scene_exchange(text, *, quote=None, line=None):
+    """Locate a reader's cue in the same visible script, without guessing its meaning."""
+    from screenplay_stats import CHARACTERS, SCENE, TITLE
+    from workflow_lib import actor_lines
+    if quote is not None and (not isinstance(quote, str) or not quote.strip()):
+        raise ValueError('quote must be a non-empty visible substring')
+    if line is not None and (type(line) is not int or line < 1):
+        raise ValueError('line must be a positive original line number')
+    # Retain original coordinates even when blank lines or private notes intervene.
+    boundary = re.compile(
+        r'^(?:#{1,6}\s+|\d+-\d+\s+|(?:\*\*)?(?:\d+-\d+\s+)?'
+        r'(?:凌晨|清晨|早晨|傍晚|黄昏|夜|日|内景|外景)(?:\s|[零一二三四五六七八九十\d]+[点时]|$))'
+    )
+    rows = []
+    matches = []
+    for n, raw in actor_lines(text):
+        s = raw.lstrip('\ufeff').strip()
+        if not s or CHARACTERS.match(s):
+            continue
+        if SCENE.match(s) or TITLE.match(s) or boundary.match(s):
+            rows = []
+            continue
+        if (line is None or n == line) and (quote is None or quote in raw):
+            matches.append((rows, len(rows)))
+        rows.append({'line':n, 'text':raw})
+    if not matches:
+        raise ValueError('no matching visible dialogue or action at that line')
+    if len(matches) > 1:
+        numbers = [rows[pos]['line'] for rows, pos in matches]
+        raise ValueError(f'ambiguous quote, specify --line from {numbers}')
+    rows, pos = matches[0]
+    return {'line':rows[pos]['line'], 'rows':rows[max(0,pos-2):pos+3]}
+
+
 def context(project, task, reading):
+    from workflow_lib import SCENE_CHECK
     r=task_record(project,task); reading_for(project,task,reading)
     if not fresh(project,task): raise ValueError('stale reading context')
     # Deliberately exclude writer methods until reviewer has submitted their own opinion.
@@ -512,8 +547,21 @@ def context(project, task, reading):
         allowed['work'] = current_work['profile']
         allowed['workSources'] = [creative.source_excerpt(project, ref) for ref in current_work['profile']['sources']]
     return {'firstReadNotes':checked_file(reading,'notes.md').decode(), 'verification':allowed,
+            'sceneCheck':SCENE_CHECK,
             'productionContext':r['binding']['files'], 'lookup':card_interface(project,task,'reviewer',reading),
             'cardsEnabled':r['spec'].get('reviewerCards',True) and not cards_prohibited(r['spec']), 'writerMethods':'withheld until review completed'}
+
+
+def scene_context(project, task, reading, *, quote=None, line=None):
+    """Add an optional excerpt after the native or extension-backed review gate."""
+    out = context(project, task, reading)
+    if quote is not None or line is not None:
+        r = task_record(project, task)
+        body = creative.snapshot_text(r['before'])
+        if sha(body) != r['beforeHash']:
+            raise ValueError('stale reading context')
+        out['exchange'] = scene_exchange(body.decode('utf-8-sig'), quote=quote, line=line)
+    return out
 
 
 def review(project, task, reading, report):
@@ -528,7 +576,8 @@ def review(project, task, reading, report):
         require(report,'keep')
     if report['recommendation'] not in ('preserve','local_revision','story_revision','needs_material'):
         raise ValueError('invalid review recommendation')
-    text=creative.snapshot_text(r['before']).decode()
+    from workflow_lib import actor_lines
+    text = '\n'.join(raw for _, raw in actor_lines(creative.snapshot_text(r['before']).decode()))
     if report.get('keep') is not None and report['keep'] not in text: raise ValueError('keep needs exact draft quote')
     if report['recommendation']=='local_revision' and not report.get('issues'): raise ValueError('local revision requires a specific issue')
     for issue in report.get('issues',[]):
@@ -916,6 +965,8 @@ def main():
             c.add_argument('--plan',type=Path)
             c.add_argument('--rehearsal',type=Path,help='当前整集候选的分段试排 JSON')
     c=commands.add_parser('context');c.add_argument('--task',type=Path,required=True);c.add_argument('--reading',type=Path,required=True)
+    c.add_argument('--quote',help='首读后复核一处可见台词或动作的原文片段')
+    c.add_argument('--line',type=int,help='候选原稿行号，从 1 起。原句重复时用来定位')
     c=commands.add_parser('review');c.add_argument('--task',type=Path,required=True);c.add_argument('--reading',type=Path,required=True);c.add_argument('--report',type=Path,required=True)
     c=commands.add_parser('catalog')
     c.add_argument('--task', type=Path, required=True)
@@ -954,7 +1005,7 @@ def main():
             rehearsal = read(args.rehearsal) if args.rehearsal else None
             out=str(result(project,args.task,args.file.read_bytes(),read(args.execution),args.status,args.plan,rehearsal))
         elif cmd=='first-read':out=str(first_read(project,args.task,args.file.read_bytes(),read(args.execution)))
-        elif cmd=='context':out=context(project,args.task,args.reading)
+        elif cmd=='context':out=scene_context(project,args.task,args.reading,quote=args.quote,line=args.line)
         elif cmd=='review':out=str(review(project,args.task,args.reading,read(args.report)))
         elif cmd=='catalog':
             from card_catalog import catalog

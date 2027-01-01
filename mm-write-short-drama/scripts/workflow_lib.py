@@ -31,13 +31,19 @@ DOMAINS = {
 }
 HARD = {"knowledge_state", "locked_fact", "timeline", "prop", "causality", "foreshadowing"}
 SCENE = re.compile(r"^#{1,4}\s+(\d+-\d+)\s+", re.M)
+SCENE_CHECK = (
+    "沿首读最信或最疑的一处，连前后原句一起听。对手本想怎么办，接住或避开了什么？"
+    "上一刻的顾忌还剩什么？核对为何愿意做、凭什么知道怎么做。有代价的让步，原句只够他动摇，还是足以让他付出这些？把原文证据与猜测分开。"
+    "试去掉可疑的问答或表情，若会损失接话的理由或人物关系就保留。允许无问题，不代写。"
+)
 
 
 def actor_lines(content: str) -> list[tuple[int, str]]:
     """Return only visible screenplay, retaining original line coordinates."""
+    from screenplay_stats import HIDDEN_SECTION, SCENE as SCRIPT_HEADING
     rows, hidden, comment = [], False, False
     for number, line in enumerate(content.splitlines(), 1):
-        stripped = line.strip()
+        stripped = line.lstrip("\ufeff").strip()
         if "<!--" in stripped:
             comment = "-->" not in stripped
             continue
@@ -45,10 +51,10 @@ def actor_lines(content: str) -> list[tuple[int, str]]:
             if "-->" in stripped:
                 comment = False
             continue
-        if re.match(r"^##\s+(本集控制信息|本集连续性更新|改编记录)\s*$", stripped):
+        if HIDDEN_SECTION.fullmatch(stripped):
             hidden = True
             continue
-        if SCENE.match(stripped):
+        if SCENE.match(stripped) or SCRIPT_HEADING.match(stripped):
             hidden = False
         if not hidden:
             rows.append((number, line))
@@ -384,6 +390,8 @@ def reveal_context(root: Path, session_id: str) -> dict:
         raise ValueError("complete the current-text first read before revealing author context")
     input_names = {row["path"] for row in session["coverage"]}
     text = []
+    if session["stage"] in {"batch", "final"}:
+        text.append(SCENE_CHECK)
     for name in session["inputs"]:
         if name not in input_names:
             text.append(f"# {name}\n\n{local(root, name).read_text(encoding='utf-8-sig')}")

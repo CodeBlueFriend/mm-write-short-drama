@@ -1,20 +1,24 @@
 # 短剧编剧 · mm-write-short-drama
 
-[**v3.0.0 正式版**](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v3.0.0) · [架构设计](docs/current-design.md) · [使用说明](docs/usage.md) · [升级与回退](docs/versions/v3.0.md)
+[**v3.1.0 正式版**](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v3.1.0) · [架构设计](docs/current-design.md) · [使用说明](docs/usage.md) · [升级与回退](docs/versions/v3.1.md)
 
-先让人物按自己的处境做一次选择。写完发现动机不够、信息难懂或对白说不完，再决定要不要查方法、换动作或留一拍。可以跳过全部建议，保留原稿。
+从一场戏开始，看看两个人各自想办什么事，听见哪句话才改了主意。总编剧按本作独立构思，遇到具体难题再查知识卡。可以跳过全部建议，保留原稿。
 
 可以先试写一场，或只改手里的几句对白。正式新项目第一步由用户选择AI或真人，选完立即选择创作来源，再了解题材等需求、选择单集时长和期望集数，随后把故事讲到结局，审过底稿和大纲，等创作者明确确认这一版，再分批写成可表演的短剧。每批交付一个含完整项目介绍的 Word；正文审读、事实复核和导出实物验收都对应实际文件版本。
 
 公开插件自带五书 24 项方法摘要、原生编务、独立首读和整集及分段试排。已有 [V3 本机扩展](docs/usage.md#v30-本机扩展) 的用户还可运行独立稿冻结、书籍与实战分组试写、匿名比较和逐行采用记录。扩展引擎、私人资料和定时采集任务由用户另行配置。
 
-[安装技能](#安装与升级) · [先试一场](#先试一场) · [五书方法与来源](#五书方法与来源) · [命令行手册](docs/usage.md) · [v3.0.0 升级说明](docs/versions/v3.0.md) · [交流与反馈](#交流与反馈)
+[安装技能](#安装与升级) · [先试一场](#先试一场) · [五书方法与来源](#五书方法与来源) · [命令行手册](docs/usage.md) · [v3.1.0 升级说明](docs/versions/v3.1.md) · [交流与反馈](#交流与反馈)
 
 > 试写一集七十秒的真人短剧。女儿来取回钥匙，母亲当场还给她。让女儿自己发现母亲昨夜在楼道里坐了一宿。接着只写下一集的第一个动作。
 
 手里已有剧本，可以直接说“这三集每集目标 70 秒。我觉得字有点少，先别改稿。逐集看看哪一段交锋值得多写，哪一次停顿应该留。”[按整集试排](docs/usage.md#用整集正文对照时长) · [优化方案与验证](docs/episode-pacing.md)
 
 也可以直接问“这句说完，演员来得及看清纸上的名字再回话吗？请保留原稿，用试读时码核对。”[按段复核](docs/usage.md#按段复核反应和动作)会区分情绪停顿、信息辨认和道具操作，保留需要试演的疑问。
+
+**v3.1.0 新增人物动机与对白复核。** 可以直接问“他承认自己错了，为什么就肯放弃这份工作？先读这段，再告诉我哪句对话让你信了，哪一步还得靠猜。只审不改。”
+
+审稿人先读正文、记录第一印象，再回看转折前后的台词和动作。中枢支持按原句或原稿行号定位同一场内的回应。返修时会对照新旧稿，检查是否改顺了一句，却删掉了另一个人改变决定的理由。[试一次转折复核](docs/usage.md#复核一场戏里的转折) · [主笔如何复读](mm-write-short-drama/references/scene-and-dialogue.md#从对手那边再听一遍)
 
 ## 架构设计与使用说明
 
@@ -145,13 +149,13 @@ codex plugin add mm-write-short-drama@short-drama
 
 ### 通过技能安装器安装正式版
 
-在 Codex 运行下面的指令即可安装 [v3.0.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v3.0.0) 固定版本。
+在 Codex 运行下面的指令即可安装 [v3.1.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v3.1.0) 固定版本。
 
 ```text
-$skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree/v3.0.0/mm-write-short-drama 安装技能
+$skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree/v3.1.0/mm-write-short-drama 安装技能
 ```
 
-离线安装可从[正式发布页](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v3.0.0)下载 `mm-write-short-drama-codex-plugin-v3.0.0.zip` 和 `SHA256SUMS.txt`，在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt`。解压后，插件根目录含 `.codex-plugin/plugin.json`，单独安装技能则使用其中含 `SKILL.md` 的 `mm-write-short-drama/` 子目录。
+离线安装可从[正式发布页](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v3.1.0)下载 `mm-write-short-drama-codex-plugin-v3.1.0.zip` 和 `SHA256SUMS.txt`，在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt`。解压后，插件根目录含 `.codex-plugin/plugin.json`，单独安装技能则使用其中含 `SKILL.md` 的 `mm-write-short-drama/` 子目录。
 
 五书方法摘要、状态与交付工具、可选 Humanizer 兼容规则和校验器随技能分发。打开存放素材和剧本的工作区，输入 `$mm-write-short-drama` 再说你想做什么。找不到技能时重新开启 Codex。[Codex 技能文档](https://developers.openai.com/codex/skills#install-curated-skills-for-local-use)
 
@@ -159,7 +163,7 @@ $skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree
 <summary>从 GitHub 手动安装</summary>
 
 ```bash
-git clone --depth 1 --branch v3.0.0 \
+git clone --depth 1 --branch v3.1.0 \
   https://github.com/CodeBlueFriend/mm-write-short-drama.git
 mkdir -p "$HOME/.agents/skills/mm-write-short-drama"
 cp -R mm-write-short-drama/mm-write-short-drama/. "$HOME/.agents/skills/mm-write-short-drama/"
@@ -173,7 +177,7 @@ cp -R mm-write-short-drama/mm-write-short-drama/. "$HOME/.agents/skills/mm-write
 
 运行需要 Python 3.10+；Word 导出需 `python-docx`，渲染验收另需可用文档渲染器、Pillow 及 PyMuPDF 或 pypdf。在 Codex 中优先使用工作区提供的 Python。缺包时可按 [依赖清单](mm-write-short-drama/scripts/requirements-word.txt) 准备项目环境。正式交付须通过实际渲染包装器和逐页检查，Word 或 LibreOffice 手工打开不能替代发布记录。
 
-润色默认 `local` 按需局改，可选 `off` 原样复核；`full` 只在项目明确选择后使用。内置 `polish_guard.py` 记录逐差异和最终事实复核。随包 Humanizer 或外部适配器可作为项目唯一改写来源，不重复全量润色；其旧校验记录不能代替当前语义复核。[润色规则](mm-write-short-drama/references/humanizer-adapter.md) · [v3.0.0 升级说明](docs/versions/v3.0.md) · [完整变更记录](CHANGELOG.md)
+润色默认 `local` 按需局改，可选 `off` 原样复核；`full` 只在项目明确选择后使用。内置 `polish_guard.py` 记录逐差异和最终事实复核。随包 Humanizer 或外部适配器可作为项目唯一改写来源，不重复全量润色；其旧校验记录不能代替当前语义复核。[润色规则](mm-write-short-drama/references/humanizer-adapter.md) · [v3.1.0 升级说明](docs/versions/v3.1.md) · [完整变更记录](CHANGELOG.md)
 
 ## 常见请求
 
@@ -489,7 +493,7 @@ python3 tests/validate_seeded_knowledge.py
 
 行为及创作效果用例见 [测试提示集](docs/test-prompts.md)。技术通过、可检索、独立首读和固定条件匿名比较应分别报告。当前代码的版本校验能发现记录失效，不能保证某位读者一定发现故事弱点。首读未完成、缺批次、大纲未确认、阻断问题未关闭都应保持待修，不生成正式交付。
 
-本地旧剧本、原参考模板和生产日志是私人回归资料，不随公开源码分发。旧流程调查与合成复现不能被写成历史生产真相；本轮未完成的盲测及创作A/B在交接验收记录中逐项列出。
+[场次复核测试](tests/test_scene_exchange.py)使用合成文本，覆盖主笔简报、首读隔离、重句定位、正文引文和局改边界。个人剧本、真实盲评记录和生产日志留在本机。
 
 ## 设计与许可
 
@@ -502,9 +506,9 @@ python3 tests/validate_seeded_knowledge.py
 | 刚装好，想照着提示词试跑 | [可复制的测试提示](docs/test-prompts.md) |
 | 想直接管理状态、索引、校验与导出 | [命令行使用手册](docs/usage.md) |
 | 想维护个人写作知识库 | [知识库目录与维护](knowledge-base/README.md) |
-| 正在升级或接手旧项目 | [v3.0.0 安装与升级说明](docs/versions/v3.0.md) |
+| 正在升级或接手旧项目 | [v3.1.0 安装与升级说明](docs/versions/v3.1.md) |
 | 想读工作流、脚本、状态和依赖设计 | [工作流设计](docs/current-design.md) |
-| 想看以前的版本 | [完整变更记录](CHANGELOG.md) · [v1.2.1](docs/versions/v1.2.1.md) · [v1.2](docs/versions/v1.2.md) · [v1.1](docs/versions/v1.1.md) · [v1.0](docs/versions/v1.0.md) |
+| 想看以前的版本 | [完整变更记录](CHANGELOG.md) · [v3.0.0](docs/versions/v3.0.md) · [v1.2.1](docs/versions/v1.2.1.md) · [v1.2](docs/versions/v1.2.md) · [v1.1](docs/versions/v1.1.md) · [v1.0](docs/versions/v1.0.md) |
 
 ### 常见问题
 

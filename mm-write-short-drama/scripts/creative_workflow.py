@@ -67,15 +67,21 @@ def source_excerpt(project, spec):
     if any(p in ('reviews', '.drama', 'context-packs') for p in path.relative_to(project).parts):
         raise ValueError('management/review material is not a writer source')
     content = path.read_bytes()
-    lines = content.decode('utf-8-sig').splitlines(keepends=True)
+    source = content.decode('utf-8-sig')
+    lines = source.splitlines(keepends=True)
     start, end = spec.get('start', 1), spec.get('end', len(lines))
     if type(start) is not int or type(end) is not int or not 1 <= start <= end <= len(lines):
         raise ValueError('invalid source line range')
     excerpt=''.join(lines[start-1:end])
-    if spec['kind'] in ('previous','scene') and (re.search(r'^\s*#{1,6}\s*(本集控制信息|本集连续性更新|改编记录)',excerpt,re.M) or '<!--' in excerpt):
-        raise ValueError('writer excerpt contains maintenance or hidden comments; select clean scene lines')
+    if spec['kind'] in ('previous','scene'):
+        from workflow_lib import actor_lines
+        # The selection can begin inside a hidden section or multiline comment.
+        visible = {number for number, _ in actor_lines(source)}
+        if (any(n not in visible for n in range(start, end+1))
+                or re.search(r'^\s*#{1,6}\s*(本集控制信息|本集连续性更新|改编记录)',excerpt,re.M)):
+            raise ValueError('writer excerpt contains maintenance or hidden comments; select clean scene lines')
     return dict(path=str(path), sha256=digest(content), start=start, end=end,
-                kind=spec['kind'], text=''.join(lines[start-1:end]))
+                kind=spec['kind'], text=excerpt)
 
 
 def build_brief(project, root, spec):
@@ -125,7 +131,9 @@ def build_brief(project, root, spec):
         payload['episodeGuidance'] = episode_focus.guidance(focus)
     unit = '本集' if episode_focus.whole(focus) else '本场'
     text = (f'# {unit}主笔简报\n\n' + json.dumps(payload, ensure_ascii=False, indent=2)
-            + f'\n\n直接返回{unit}正文，不附作者解释。\n')
+            + '\n\n初稿后，有疑处从对手那边听一遍。遮住下一句，他原本打算怎么办？刚听进哪个词或看见什么，才这样接、这样躲？'
+              '若让步，为什么肯让到这一步？若帮忙，怎么知道该怎么帮？先前的顾忌还影响哪一步？默契和留白可以成立。只在授权范围内改，原句好就留。'
+            + f'\n直接返回{unit}正文，不附作者解释。\n')
     return store(root,'briefs',dict(episode=episode, scope=scope, payload=payload, episodeInputs=inputs, inputHash=digest(text.encode())), {'input.txt':text.encode()})
 
 
