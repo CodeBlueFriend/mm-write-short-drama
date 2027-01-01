@@ -18,7 +18,7 @@ SCENE = re.compile(
     r"(?:内|外|内/外|外/内)景?|(?:内景|外景|内/外景|外/内景))"
 )
 HIDDEN_SECTION = re.compile(r"(?:#{1,6}\s*)?(?:本集控制信息|本集连续性更新|改编记录)\s*[：:]?")
-TITLE = re.compile(r"^(?:第\s*[\d一二三四五六七八九十百零〇]+\s*集(?:\s|《|[：:]|$)|《[^》]+》$)")
+TITLE = re.compile(r"^(?:第\s*[\d一二三四五六七八九十百零〇两]+\s*集(?:\s|《|[：:｜|—-]|$)|《[^》]+》$)")
 # A loose draft can also contain individual template fields without a section heading.
 METADATA = re.compile(
     r"^(?:剧名|集名|标题|本集标题|目标时长|预计时长|本集时长|本集目标|开始状态|起始状态|结束状态|"
@@ -31,9 +31,9 @@ CHARACTERS = re.compile(r"^(?:人物|出场人物|出场角色|演员表)\s*[：
 
 COMMENTS = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
 EPISODE = re.compile(r"^[ \t]*(?:#{1,6}[ \t]*)?(第[ \t]*[\d一二三四五六七八九十百零〇两]+[ \t]*集)"
-                     r"(?=[ \t\r《：:]|$)[^\n]*$", re.M)
+                     r"(?=[ \t\r《：:｜|—-]|$)[^\n]*$", re.M)
 ASIDE = re.compile(r"（[^（）]*）|\([^()]*\)")
-NON_SPEECH = re.compile(r"(?:字幕|屏显|画面|屏幕|手机屏幕|字卡|音效|环境音|声音|音乐|动作|SFX|BGM)", re.I)
+NON_SPEECH = re.compile(r"(?:字幕|屏显|画面|(?:手机)?屏幕(?:显示|文字)?|字卡|音效|环境音|声音|音乐|动作|SFX|BGM)", re.I)
 
 
 def split_episodes(text: str) -> list[tuple[str | None, str]]:
@@ -105,27 +105,29 @@ def stats(path: Path, chars_per_second: float) -> dict[str, object]:
     }
 
 
+def pacing_lines(text: str) -> Iterator[tuple[str, str, str, int, int]]:
+    """Shared parsing for episode totals and numbered rehearsal cues."""
+    for kind, name, line in _lines(text):
+        if kind == "cast":
+            continue
+        count = 0
+        if kind == "dialogue" and not NON_SPEECH.fullmatch(ASIDE.sub("", name).strip()):
+            count = sum(c.isalnum() for c in ASIDE.sub("", line))
+        action = 0 if kind == "scene" else sum(c.isalnum() for c in line) - count
+        yield kind, name, line, count, action
+
+
 def _pacing_counts(text: str) -> dict:
-    # Stage directions and text on props contribute to written length, never to speech.
     scenes = action = 0
     turns: Counter[str] = Counter()
     spoken: Counter[str] = Counter()
-    for kind, name, line in _lines(text):
-        if kind == "scene":
-            scenes += 1
-        elif kind == "action":
-            action += sum(c.isalnum() for c in line)
-        elif kind == "dialogue":
-            name = ASIDE.sub("", name).strip()
-            if NON_SPEECH.fullmatch(name):
-                action += sum(c.isalnum() for c in line)
-                continue
-            speech = ASIDE.sub("", line)
-            count = sum(c.isalnum() for c in speech)
-            action += sum(c.isalnum() for c in line) - count
-            if count:
-                turns[name] += 1
-                spoken[name] += count
+    for kind, name, _, count, other in pacing_lines(text):
+        scenes += kind == "scene"
+        action += other
+        if count:
+            speaker = ASIDE.sub("", name).strip()
+            turns[speaker] += 1
+            spoken[speaker] += count
     total = sum(spoken.values())
     return dict(scenes=scenes, dialogue_lines=sum(turns.values()), spoken_chars=total,
                 action_text_chars=action, body_chars=action + total,

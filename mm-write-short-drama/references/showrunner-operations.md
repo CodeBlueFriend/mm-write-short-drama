@@ -63,6 +63,8 @@ intent可为trial、diagnosis、revision、continuation、story_change、recogni
 - 明确一次交完整一集才传 `wholeEpisode: true`。可另给 `charsPerSecond` 和 `nonverbalSeconds` 表示试排假设。独占秒数只计对白外的动作与留白，需要时长目标，未确定就省略。范围和写作权限沿用原任务。
 - 完整单集的主笔结果回执附 `pacing`，匿名正文不带数字提示。单场不套整集预算。对已写好的文件运行 `python3 "$SKILL_DIR/scripts/screenplay_stats.py" "$PROJECT/episodes" --pacing --target-seconds 70`。详见[对白量与试排](screenplay-pacing.md)。
 
+- 单集原稿已有[分段试排](screenplay-pacing.md#按段核对关键时刻)时，`result` 可加 `--rehearsal /absolute/timing.json`。这份附件单独保存在该次完整主笔结果中，`pacing.rehearsal` 与整集假设分别核算，二者不相加。审稿人提交首读后才在核证材料里看到报告。改稿不继承旧时码。单场、合订稿和未完成的回执不接收此附件，单场可直接用试排工具。
+
 ## 实际角色执行与返回
 
 可由Codex调用已加载的角色，或按相同职责在现有会话执行，真实方式如实记录。项目根提供drama_showrunner、drama_writer、drama_reviewer配置；仅复制Skill时须另放入实际项目，重新加载。总编剧直接读决策说明，不再加载主Skill；其余角色只执行派单，当前模型设置不改。
@@ -253,7 +255,15 @@ python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" run \
   --plan /absolute/brain-plan/record.json
 ```
 
-plan返回不可变brain-plans记录路径，其同目录input.txt含原任务、创作策略与采用/变通的完整卡；跳过卡留在编务记录，不灌入执行输入。run --plan发送该输入并留证，执行前复核任务/卡/输入版本。卡改动、停用、错任务或跨作品均拒绝；不自动用新卡覆盖旧方案。runner协议与原run相同；只有会话工具时按该input.txt实际执行角色、如实用result存档，不能伪造子进程调用。单纯run不附plan仍支持零卡原题执行。
+`plan` 返回不可变的 `brain-plans` 记录路径。默认投递原任务、创作策略和已选方法摘要，跳过的卡只留在编务记录。已有充分判断、希望主笔专注表演时，可用同一份方案生成精简输入。
+
+```bash
+python3 "$SKILL_DIR/scripts/showrunner.py" "$PROJECT" plan --action-only --spec /absolute/plan.json
+```
+
+精简模式仍核对原生检索回执。保留任务、难题、策略、预期效果和去重后的具体动作，省去方法来源、卡号、重复理由及管理接口。用新返回的计划路径执行 `run --plan`，旧计划保持原文。该选项无需本机扩展。
+
+run --plan发送该输入并留证，执行前复核任务/卡/输入版本。卡改动、停用、错任务或跨作品均拒绝；不自动用新卡覆盖旧方案。runner协议与原run相同；只有会话工具时按该input.txt实际执行角色、如实用result存档，不能伪造子进程调用。单纯run不附plan仍支持零卡原题执行。
 
 plan的actualUse=unverified、creatorSelected=false。成稿后如方法确实起作用，可沿用method，actor填showrunner、lookup填原中枢lookup，并引用本任务候选原句与具体后果；模型此项说明仍需审读核对。独立审稿首读不附plan。随后decide只选候选，authorChoice须实际用户证据，正式批准门保持原程序。
 

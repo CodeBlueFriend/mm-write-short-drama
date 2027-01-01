@@ -1,10 +1,109 @@
 # 短剧编剧使用说明
 
-本手册对应 [v1.6.0](versions/v1.6.md)。想核对稿子能否演满一集，可以直接说“按每集 70 秒审核这份合订稿，分开报台词和动作。指出哪一次让步来得太快，哪一次停顿值得保留，先不改稿”。
+本手册对应 2027-01-01 发布的 [v3.0.0](versions/v3.0.md)。想核对稿子能否演满一集，可以直接说“按每集 70 秒审核这份合订稿，分开报台词和动作。指出哪一次让步来得太快，哪一次停顿值得保留，先不改稿”。
 
 以下命令从仓库根目录运行。直接在 Codex 对话里立项、续写或审稿，可从 [项目首页](../README.md) 选择示例。独立试戏、局改和仅审核使用主入口直接返回候选结果，无需初始化或经过下述正式交付门；采纳后再按正式项目流程纳入。
 
 本版支持[模型按情境选卡](../mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。本仓库新会话和三个角色请求 6.3 / max。其他项目只装 Skill 时沿用该项目模型。卡库不在作品上级目录时，给 catalog 或 lookup 加 --kb 指向个人库。
+
+## V3.0 本机扩展
+
+**只装公开技能就能写作和审核。** 可以直接说“只按本作写一稿。若人物改主意显得突然，再查一条能改变现场动作的方法。保留原稿，没改善就不用”。纯独立写作可说“本轮不查卡”。普通场无需多稿。仅审核时先交独立读感，确有疑问再按原句查证。
+
+公开包提供 `request`、[原生选卡与方案](../mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)、五书方法摘要、[分段试排](#按段复核反应和动作)和 V3 接口。没有私有引擎时直接从[试写示例](#在临时项目中生成主笔简报)开始。用原生 `catalog` 和 `select` 选读一项方法，或用 `lookup` 查已知关键词。无须查卡或保存计划时直接交独立稿。若单独创建零卡 `plan`，填写 `noCardReason`。
+
+### 只用公开技能保存一份零卡方案
+
+下面的例子从仓库根目录运行，只创建临时作品。总编先确定女儿看见什么才改口。这里选择保留这个动作，不再检索。
+
+```sh
+HUB="$PWD/mm-write-short-drama/scripts/showrunner.py"
+W="$(mktemp -d)"
+python3 "$HUB" "$W" configure --enabled yes --mode unified
+cat > "$W/request.json" <<'JSON'
+{"intent":"trial","target":"门口","request":"本轮不查卡。试写女儿进门还钱，最后又把钱收了回去。","writerCards":false}
+JSON
+python3 "$HUB" "$W" request --spec "$W/request.json" > "$W/order.json"
+python3 - "$W" <<'PY'
+import json, pathlib, sys
+w = pathlib.Path(sys.argv[1])
+order = json.loads((w / 'order.json').read_text(encoding='utf-8'))
+plan = dict(task=order['task'], problem='女儿收钱太突然',
+            strategy='她看见收据上的付款人是自己，才把钱收回来',
+            expectedEffect='观众看见她改主意的缘由',
+            lookups=[], choices=[], noCardReason='本轮明确禁查')
+(w / 'plan.json').write_text(json.dumps(plan, ensure_ascii=False), encoding='utf-8')
+PY
+python3 "$HUB" "$W" plan --action-only --spec "$W/plan.json"
+```
+
+最后一条返回方案回执路径。打开同目录的 `input.txt` 检查主笔实际会看到的内容。即使有选卡，`--action-only` 也只在原题与本作材料外附上难题、策略、预期和去重后的行动，卡片 ID、版本关联和取舍理由保留在回执。省略此选项沿用原生方案简报。需要实际委派时，再把回执路径传给 `run --plan`。
+
+### 核对已有的私有引擎
+
+统一书库、自动冻结原稿、多稿匿名对照和定时维护需要另行配置的本机私有引擎。公开发布包不附私有接入包、实战内容、个人库或采集账号。下列命令用于已部署的环境，`S` 取私有设置中登记的主技能目录。路径不同时请按安装位置调整。
+
+```sh
+T="${MM_CRAFT_STATE:-$HOME/.mm-drama/craft-v3}"
+S="$HOME/.codex/skills/mm-write-short-drama"
+PY="$T/venv/bin/python"
+"$PY" -B "$T/engine/check_install.py" --state "$T" --project "$S"
+"$PY" -B "$T/engine/schedule_local.py" --status
+```
+
+### 在临时作品里试一次关键场
+
+沿用上面的变量。下面是一份只用于核对接口的示例。正式盲读时换成全新原题和独立上下文完成的 A 稿，先留住原稿，再判断是否有值得比较的不同做法。
+
+```sh
+W="$(mktemp -d)"
+HUB="$S/scripts/showrunner.py"
+"$PY" -B "$HUB" "$W" configure --enabled yes --mode unified
+cat > "$W/request.json" <<'JSON'
+{"intent":"trial","target":"关键场","keyScene":true,"request":"父女在修鞋摊收摊。女儿坚持扔掉旧凳子，最后却主动把它搬回去。只写两个人。"}
+JSON
+"$PY" -B "$HUB" "$W" request --spec "$W/request.json" > "$W/order.json"
+cat > "$W/a.md" <<'TEXT'
+女儿把旧凳子拎到门外。
+父亲蹲下来，拿膝盖顶住卷帘门，腾出手去够锁。
+女儿把凳子搬回来，往他身后一送。
+女儿：坐着。钥匙给我。
+TEXT
+cat > "$W/brief.json" <<'JSON'
+{"stage":"scene","genre":"家庭","problem":"女儿为什么改主意，能否把转折演清楚","tags":["场景转折","动作"]}
+JSON
+"$PY" -B - "$W" <<'PY'
+import json, pathlib, sys
+w = pathlib.Path(sys.argv[1])
+order = json.loads((w / 'order.json').read_text(encoding='utf-8'))
+if order.get('craft', {}).get('phase') != 'independent_first':
+    raise SystemExit('未取得扩展入口，请停在原生工单并核对授权和配置。')
+req = json.loads((w / 'request.json').read_text(encoding='utf-8'))
+(w / 'question.txt').write_text(req['request'], encoding='utf-8')
+(w / 'task.txt').write_text(order['task'], encoding='utf-8')
+print(order['craft']['guide'])
+PY
+```
+
+只有上一段成功返回指南路径才继续。常规任务可直接保留 A。只想查一次方法时，把 `craft.consult_argv` 作为参数数组，追加 `--stage scene --draft` 与稿件路径、`--brief` 与难题文件路径。用 `--freeze-only` 可仅锁定原稿。要做下面的关键场对照时，直接由 `prepare` 冻结并分开检索，避免重复调用。
+
+```sh
+TASK="$(cat "$W/task.txt")"
+"$PY" -B "$T/engine/compare.py" prepare --state "$T" --project "$S" \
+  --work "$W" --task "$TASK" --stage scene --draft "$W/a.md" \
+  --question "$W/question.txt" --brief "$W/brief.json"
+```
+
+1. 记下返回的 `round`。命令只准备材料。将 `dispatch.B.packet`、`dispatch.C.packet` 分别交给新主笔上下文，B 参考专业方法，C 参考匿名实战。不要传 A、其他候选或私人回执。没有适用方法的分支可以跳过。
+2. 按 `craft.guide` 的格式保存正文和取舍，使用 `compare.py submit` 提交有效分支。再用 `arena.py seal` 封稿。如果返回 `packet`，只把它指向的匿名原题和稿件交给独立读者。只有 A 时直接保留，不能记作盲评胜出。
+3. 读者逐稿引句，用 `arena.py judge` 留下意见，总编用 `arena.py decide` 选稿。只有同一上下文时记为复读。允许全拒，融合后另审。需要签发方法方案时用 `bind_plan.py`，候选保存后用 `runtime.py --record` 登记真正改变的行号。原生审核和作者批准照常进行。
+
+### 缺少入口或需要回退
+
+- `request` 没有 `craft` 时，先检查是否明确禁查、角色是否获准、工单是否仍有效。只有已安装扩展的机器才需核对 `settings.json` 的 `project` 和 `enabled`。缺少引擎时沿用原生流程，禁查请求继续保持零卡。
+- 审稿先交 `first-read`，再用 `context` 复核。已接入时默认返回可选查询入口，显式 `reviewerCards: true` 才会在首读后尝试自动查卡。只想读正文时设为 `false`。
+- `status.json` 仅代表最近一次维护。核对历史补查、新增作品、正文、复核和方法发布时，分别查看各轮日志。遇到登录、验证或访问限制就停止相关访问，继续用已核实的方法。不要把作品私有材料放入共享库。
+- 停用定时任务可运行 `"$PY" -B "$T/engine/schedule_local.py" --remove`。关闭私有接口时把 `$T/settings.json` 的 `enabled` 设为 `false`，保留原稿和历史回执。若还需关闭作品中枢，另用该作品的 `configure --enabled no`。
 
 ## 试写一集，检查下一集能否接上
 
@@ -65,6 +164,35 @@ python3 mm-write-short-drama/scripts/screenplay_stats.py "$PROJECT/episodes/EP00
 | 依假设能否演满 | `planned_seconds`、`planned_delta_seconds` | 只有给出独占时间才提供。偏差在区间内为零，低于下限为负，超过上限为正 |
 
 演员边说边做的动作只计超出对白的部分。语音和旁白按发声统计，数字、外语和读屏时间要根据实际读法复核。见[对白量与试排](../mm-write-short-drama/references/screenplay-pacing.md)。
+
+### 按段复核反应和动作
+
+可以直接说“先只读剧本，说说你看懂了什么。再按我给的试读时码，看清证据和角色改口之间最容易挤掉哪一下。保留原来的话，先试调整动作和接话位置。”没有音频时也可以做文字试排，明确写出估算依据。
+
+下面用两句台词试排。第 2.5 秒女儿要开口，她在上一句结束后才看得到收据。先按每秒 4 字估算，再给辨认付款人预留 1 秒。
+
+```bash
+R="$(mktemp -d)"
+TOOL="$PWD/mm-write-short-drama/scripts/rehearsal.py"
+printf '%s\n' '母亲：钱都在这张单子上。' '女儿：是我付的？' > "$R/scene.md"
+python3 "$TOOL" "$R/scene.md" --json > "$R/cues.json"
+python3 - "$R" <<'PY'
+import json, pathlib, sys
+r = pathlib.Path(sys.argv[1])
+sheet = json.loads((r / 'cues.json').read_text(encoding='utf-8'))
+hold = dict(kind='information', cue='看清收据上的付款人', seconds=1, place='after')
+plan = dict(script_sha256=sheet['script_sha256'],
+            beats=[dict(through=1, end=2.5, holds=[hold]), dict(through=2, end=5)])
+(r / 'timing.json').write_text(json.dumps(plan, ensure_ascii=False), encoding='utf-8')
+PY
+python3 "$TOOL" "$R/scene.md" --plan "$R/timing.json" --chars-per-second 4 --target-seconds 5
+```
+
+第一句 8 个净台词字，估算 2 秒。再加 1 秒读收据，第一段还缺 0.5 秒。试把收据提前亮出来，或让女儿晚半秒开口，再连读两句。整段时间有余也可能局部来不及。
+
+实际复查时用原文副本，时码从片段零秒起。带真人试读或合成声时码时，按[分段输入与示例](../mm-write-short-drama/references/screenplay-pacing.md#按段核对关键时刻)填写 `source` 和 `speech`。确认正文指纹未变后，整集候选可用 `result --rehearsal` 附上试排计划。带道具再试一次，确认手能腾出来、镜头能看清。
+
+还可以加 `--extra-per-hold 0.1`，比较每个已标观察点多花 0.1 秒时哪些段会变紧。按这次试演选择增量。未标的动作不会自动获得时长。此检查不修改输入和原有时码。
 
 ### 用一份临时合订稿验证安装
 

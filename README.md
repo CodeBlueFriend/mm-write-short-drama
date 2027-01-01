@@ -1,14 +1,20 @@
 # 短剧编剧 · mm-write-short-drama
 
+[**v3.0.0 正式版**](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v3.0.0) · [架构设计](docs/current-design.md) · [使用说明](docs/usage.md) · [升级与回退](docs/versions/v3.0.md)
+
+先让人物按自己的处境做一次选择。写完发现动机不够、信息难懂或对白说不完，再决定要不要查方法、换动作或留一拍。可以跳过全部建议，保留原稿。
+
 可以先试写一场，或只改手里的几句对白。正式新项目第一步由用户选择AI或真人，选完立即选择创作来源，再了解题材等需求、选择单集时长和期望集数，随后把故事讲到结局，审过底稿和大纲，等创作者明确确认这一版，再分批写成可表演的短剧。每批交付一个含完整项目介绍的 Word；正文审读、事实复核和导出实物验收都对应实际文件版本。
 
-当前正式版为 [v1.6.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.6.0)。写一整集时，主笔会收到本集的任务和停止位置。审稿时可以分别查看净台词、口播时间，以及留给动作和读屏的时间。已写好的多集合订稿也能逐集试排。
+公开插件自带五书 24 项方法摘要、原生编务、独立首读和整集及分段试排。已有 [V3 本机扩展](docs/usage.md#v30-本机扩展) 的用户还可运行独立稿冻结、书籍与实战分组试写、匿名比较和逐行采用记录。扩展引擎、私人资料和定时采集任务由用户另行配置。
 
-[安装技能](#安装与升级) · [先试一场](#先试一场) · [五书方法与来源](#五书方法与来源) · [命令行手册](docs/usage.md) · [v1.6 升级说明](docs/versions/v1.6.md) · [交流与反馈](#交流与反馈)
+[安装技能](#安装与升级) · [先试一场](#先试一场) · [五书方法与来源](#五书方法与来源) · [命令行手册](docs/usage.md) · [v3.0.0 升级说明](docs/versions/v3.0.md) · [交流与反馈](#交流与反馈)
 
 > 试写一集七十秒的真人短剧。女儿来取回钥匙，母亲当场还给她。让女儿自己发现母亲昨夜在楼道里坐了一宿。接着只写下一集的第一个动作。
 
 手里已有剧本，可以直接说“这三集每集目标 70 秒。我觉得字有点少，先别改稿。逐集看看哪一段交锋值得多写，哪一次停顿应该留。”[按整集试排](docs/usage.md#用整集正文对照时长) · [优化方案与验证](docs/episode-pacing.md)
+
+也可以直接问“这句说完，演员来得及看清纸上的名字再回话吗？请保留原稿，用试读时码核对。”[按段复核](docs/usage.md#按段复核反应和动作)会区分情绪停顿、信息辨认和道具操作，保留需要试演的疑问。
 
 ## 架构设计与使用说明
 
@@ -18,9 +24,11 @@
 
 ## 总编剧中枢
 
+可以直接说“先按本作写一稿。只有结尾改主意显得突然，才查一种方法试改。保留原句，告诉我哪一处动作更可信”。也可以明确说“本轮不查卡”。用命令行派写时，`plan --action-only` 可以只把选中的行动建议交给主笔，卡片及取舍记录留在本作。[方案输入与选稿](mm-write-short-drama/references/showrunner-operations.md#统一智能体与知识方案)
+
 [统一编剧智能体](docs/unified-brain-plan.md)结合本作材料与个人知识卡，直接写作或按需委派主笔。审稿先读匿名正文，再核对事实和查卡。正式批准与 Word 验收仍按原流程执行。原创、改编与旧稿诊断可按[作品目录](mm-write-short-drama/references/showrunner-operations.md#多作品与三类起点)隔离材料并恢复选稿。
 
-本仓库为总编剧、主笔和审稿配置了 `gpt-6.3-astra` 与 `max`。单独安装技能沿用宿主模型。模型可以先浏览阶段摘要，再[按场选读知识卡](mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。知识卡对文学质量的影响仍待真实作者盲选验证。
+本仓库为总编剧、主笔和审稿配置了 `gpt-6.3-astra` 与 `max`。单独安装技能沿用宿主模型。独立构思后若有具体难题，可以[按场选读知识卡](mm-write-short-drama/references/showrunner-operations.md#按场选读知识卡)。知识卡对文学质量的影响仍待真实作者盲选验证。
 
 [架构与已实现范围](docs/showrunner-architecture.md) · [操作说明](mm-write-short-drama/references/showrunner-operations.md) · [真实模型调用示例：公交交班](docs/examples/公交交班-showrunner.md)
 
@@ -137,11 +145,13 @@ codex plugin add mm-write-short-drama@short-drama
 
 ### 通过技能安装器安装正式版
 
-在 Codex 运行下面的指令即可安装 [v1.6.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v1.6.0) 固定版本。
+在 Codex 运行下面的指令即可安装 [v3.0.0](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v3.0.0) 固定版本。
 
 ```text
-$skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree/v1.6.0/mm-write-short-drama 安装技能
+$skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree/v3.0.0/mm-write-short-drama 安装技能
 ```
+
+离线安装可从[正式发布页](https://github.com/CodeBlueFriend/mm-write-short-drama/releases/tag/v3.0.0)下载 `mm-write-short-drama-codex-plugin-v3.0.0.zip` 和 `SHA256SUMS.txt`，在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt`。解压后，插件根目录含 `.codex-plugin/plugin.json`，单独安装技能则使用其中含 `SKILL.md` 的 `mm-write-short-drama/` 子目录。
 
 五书方法摘要、状态与交付工具、可选 Humanizer 兼容规则和校验器随技能分发。打开存放素材和剧本的工作区，输入 `$mm-write-short-drama` 再说你想做什么。找不到技能时重新开启 Codex。[Codex 技能文档](https://developers.openai.com/codex/skills#install-curated-skills-for-local-use)
 
@@ -149,7 +159,7 @@ $skill-installer 从 https://github.com/CodeBlueFriend/mm-write-short-drama/tree
 <summary>从 GitHub 手动安装</summary>
 
 ```bash
-git clone --depth 1 --branch v1.6.0 \
+git clone --depth 1 --branch v3.0.0 \
   https://github.com/CodeBlueFriend/mm-write-short-drama.git
 mkdir -p "$HOME/.agents/skills/mm-write-short-drama"
 cp -R mm-write-short-drama/mm-write-short-drama/. "$HOME/.agents/skills/mm-write-short-drama/"
@@ -163,7 +173,7 @@ cp -R mm-write-short-drama/mm-write-short-drama/. "$HOME/.agents/skills/mm-write
 
 运行需要 Python 3.10+；Word 导出需 `python-docx`，渲染验收另需可用文档渲染器、Pillow 及 PyMuPDF 或 pypdf。在 Codex 中优先使用工作区提供的 Python。缺包时可按 [依赖清单](mm-write-short-drama/scripts/requirements-word.txt) 准备项目环境。正式交付须通过实际渲染包装器和逐页检查，Word 或 LibreOffice 手工打开不能替代发布记录。
 
-润色默认 `local` 按需局改，可选 `off` 原样复核；`full` 只在项目明确选择后使用。内置 `polish_guard.py` 记录逐差异和最终事实复核。随包 Humanizer 或外部适配器可作为项目唯一改写来源，不重复全量润色；其旧校验记录不能代替当前语义复核。[润色规则](mm-write-short-drama/references/humanizer-adapter.md) · [v1.6 升级说明](docs/versions/v1.6.md) · [完整变更记录](CHANGELOG.md)
+润色默认 `local` 按需局改，可选 `off` 原样复核；`full` 只在项目明确选择后使用。内置 `polish_guard.py` 记录逐差异和最终事实复核。随包 Humanizer 或外部适配器可作为项目唯一改写来源，不重复全量润色；其旧校验记录不能代替当前语义复核。[润色规则](mm-write-short-drama/references/humanizer-adapter.md) · [v3.0.0 升级说明](docs/versions/v3.0.md) · [完整变更记录](CHANGELOG.md)
 
 ## 常见请求
 
@@ -286,7 +296,7 @@ python3 mm-write-short-drama/scripts/search_knowledge.py \
 
 默认只返回 `active`。当前项目明确要求和锁定事实始终优先；`pending-conflict` 不会被调用。
 
-支持用 `--capability <原能力ID>` 精确补查；正常创作使用 `--format context`，让诊断、执行动作、输出、自检和例外进入落笔上下文。个人库同能力优先，无个人卡时使用随包已核方法摘要；来源不足、冲突及草稿卡不自动启用。范围见 [五书方法与来源](docs/current-design.md#五书方法与来源)。
+支持用 `--capability <原能力ID>` 精确补查；需要细读时使用 `--format context` 核对例外与动作。个人库同能力优先，无个人卡时使用随包已核方法摘要；来源不足、冲突及草稿卡不自动启用。范围见 [五书方法与来源](docs/current-design.md#五书方法与来源)。
 
 ### 校验知识库
 
@@ -492,7 +502,7 @@ python3 tests/validate_seeded_knowledge.py
 | 刚装好，想照着提示词试跑 | [可复制的测试提示](docs/test-prompts.md) |
 | 想直接管理状态、索引、校验与导出 | [命令行使用手册](docs/usage.md) |
 | 想维护个人写作知识库 | [知识库目录与维护](knowledge-base/README.md) |
-| 正在升级或接手旧项目 | [v1.6 安装与升级说明](docs/versions/v1.6.md) |
+| 正在升级或接手旧项目 | [v3.0.0 安装与升级说明](docs/versions/v3.0.md) |
 | 想读工作流、脚本、状态和依赖设计 | [工作流设计](docs/current-design.md) |
 | 想看以前的版本 | [完整变更记录](CHANGELOG.md) · [v1.2.1](docs/versions/v1.2.1.md) · [v1.2](docs/versions/v1.2.md) · [v1.1](docs/versions/v1.1.md) · [v1.0](docs/versions/v1.0.md) |
 

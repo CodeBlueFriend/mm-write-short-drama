@@ -7,6 +7,7 @@ from contextlib import contextmanager
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -330,8 +331,8 @@ def request_task(project, spec):
             brief = creative.build_brief(project, project/'.drama/creative', brief_spec)
             writer_input = creative.verify_brief(brief)
             extra.update(str(Path(s['path']).relative_to(project.resolve())) for s in read(brief)['payload']['sources'])
-            instruction = '你是本候选唯一主笔，返回候选正文，不写正稿或批准状态。不自行选下一阶段。可按具体困难主动查卡，方法可采用、变通或跳过。\n'
-            if not spec.get('writerCards',True): instruction += '本实验禁用主笔方法卡，直接依据原题与事实写作。\n'
+            instruction = '你是本候选唯一主笔，返回候选正文，不写正稿或批准状态。不自行选下一阶段。\n'
+            if not spec.get('writerCards',True) or cards_prohibited(spec): instruction += '本实验禁用主笔方法卡，直接依据原题与事实写作。\n'
             if intent == 'revision':
                 instruction += ('局部返修，未授权的原行逐字保留。保留亮点；只解决指定问题。\n本次明确解锁原句：'+json.dumps(spec.get('unlockQuotes',[]),ensure_ascii=False)+'\n' +
                                 json.dumps({k:spec[k] for k in ('allowedLines','readerFeeling','problem')},ensure_ascii=False) + '\n原稿：\n' + candidate.decode() + '\n')
@@ -363,13 +364,16 @@ def request_task(project, spec):
         executor = 'drama_reviewer' if role == 'reviewer' else ('drama_showrunner' if task_mode=='unified' or role=='showrunner' else 'drama_writer')
         if intent=='revision' and origin and origin.get('executor'):
             executor=origin['executor']
-        if role == 'writer' and spec.get('writerCards', True):
+        if role == 'writer' and spec.get('writerCards', True) and not cards_prohibited(spec):
             actor = 'showrunner' if executor == 'drama_showrunner' else 'writer'
             access = card_interface(project, task, actor)
             packet = ('按需查卡编务接口（不得读取任务record里的管理信息）：'
                       + json.dumps(access, ensure_ascii=False) + '\n').encode() + packet
         if task_mode=='unified' and role!='reviewer':
-            packet = ('你是统一编剧智能体，本轮执行'+role+'职能。结合当前作品和按需检索的方法自主判断；知识卡是可取舍的参考材料，不能代替作者意图、锁句和事实。写作时只返回候选正文，创作思考另存plan；不得把同会话自读冒充独立首读。\n').encode()+packet
+            packet = ('你是统一编剧智能体，本轮执行'+role+'职能。依据当前作品自主判断，遵守作者意图、锁句和事实。写作时只返回候选正文，创作思考另存plan；不得把同会话自读冒充独立首读。\n').encode()+packet
+        # mm-craft-v3 dispatch begin
+        packet = _craft_dispatch(project, task, packet, None, spec=spec, role=role)
+        # mm-craft-v3 dispatch end
         version = binding(project, spec['target'], formal, extra)
         record = dict(specHash=spec_hash, requestId=request_id, spec=spec, intent=intent, role=role,
                       executor=executor, brainMode=task_mode,
@@ -419,8 +423,14 @@ def fresh(project, task):
     return True
 
 
-def result(project, task, body, execution, status='complete', plan=None):
+def result(project, task, body, execution, status='complete', plan=None, rehearsal=None):
     r = task_record(project,task)
+    focus = pacing = None
+    if r['role']=='writer' and status=='complete' and r.get('brief'):
+        focus = read(r['brief'])['payload'].get('episodeFocus')
+    if rehearsal is not None and not episode_focus.whole(focus):
+        raise ValueError('rehearsal requires a completed whole episode writer result')
+    files = {'text.md': body}
     if plan:
         from unified_brain import plan_input
         payload=plan_input(project,task,plan)
@@ -435,6 +445,10 @@ def result(project, task, body, execution, status='complete', plan=None):
             raise ValueError('writer result needs writerId')
         if r['intent']=='revision' and writer_id != r['spec']['writerId']:
             raise ValueError('return revision to same writer')
+        if episode_focus.whole(focus):
+            pacing = episode_focus.candidate_pacing(focus, body.decode('utf-8-sig'), rehearsal)
+            if rehearsal is not None:
+                files['rehearsal.json'] = json.dumps(rehearsal, ensure_ascii=False, allow_nan=False).encode()
         if r['intent']=='revision':
             ranges = r['spec']['allowedLines']
             original = read(r['before'])
@@ -460,11 +474,9 @@ def result(project, task, body, execution, status='complete', plan=None):
         execution=execution,writerId=writer_id,mustKeep=keep,sha256=sha(body),
         literaryRound=r.get('literaryRound',0),literaryIssue=r.get('literaryIssue'),
         currentAtReturn=fresh(project,task),productionApproval=False)
-    if writer_id and r.get('brief'):
-        focus = read(r['brief'])['payload'].get('episodeFocus')
-        if episode_focus.whole(focus):
-            data['pacing'] = episode_focus.candidate_pacing(focus, body.decode('utf-8-sig'))
-    return receipt(project,'results',data,{'text.md':body})
+    if pacing is not None:
+        data['pacing'] = pacing
+    return receipt(project,'results',data,files)
 
 
 def first_read(project, task, body, execution):
@@ -501,7 +513,7 @@ def context(project, task, reading):
         allowed['workSources'] = [creative.source_excerpt(project, ref) for ref in current_work['profile']['sources']]
     return {'firstReadNotes':checked_file(reading,'notes.md').decode(), 'verification':allowed,
             'productionContext':r['binding']['files'], 'lookup':card_interface(project,task,'reviewer',reading),
-            'cardsEnabled':r['spec'].get('reviewerCards',True), 'writerMethods':'withheld until review completed'}
+            'cardsEnabled':r['spec'].get('reviewerCards',True) and not cards_prohibited(r['spec']), 'writerMethods':'withheld until review completed'}
 
 
 def review(project, task, reading, report):
@@ -534,10 +546,15 @@ def card_interface(project, task, actor, reading=None):
                   task=str(Path(task).resolve()), actor=actor, command='lookup',
                   discovery='catalog --stage STAGE [--query QUESTION]',
                   expand='select --catalog MENU --card-id ID',
-                  guidance='按本场困难浏览摘要，选读或跳过。追看弱时试 episode 阶段的“卡点 兑现 下一集行动”，人物只在解释时试 dialogue 阶段的“言语行动”。')
+                  guidance=('先完成匿名首读，再按具体疑问选读或跳过。' if reading else
+                            '先独立构思。仅在有具体难题时按需选读，允许不查或保留原稿。'))
     if reading:
         access['reading'] = str(Path(reading).resolve())
     return access
+
+
+def cards_prohibited(spec):
+    return bool(re.search('(?:禁用|禁止|关闭|不许|别|不必|不要|不得|不用|不需要|无需|不允许|不)(?:再|去|任何|全部|所有|本次|本轮|外部|自动|参考|使用|套用|调取|调用|检索|查阅|读取|查|用){0,4}(?:查卡|用卡|查库|查书|检索|知识卡|方法卡|技巧卡|知识库|本卡)(?![《「“a-zA-Z0-9]|片?[0-9])|(?:知识卡|方法卡|知识库)(?:全部|都)?(?:关闭|禁用)|只用裸模型|仅凭模型自身|无卡(?:试写|写作|创作|模式)', spec['request']))
 
 
 def lookup_access(project, task, actor, reading):
@@ -546,6 +563,7 @@ def lookup_access(project, task, actor, reading):
         raise ValueError('lookup needs an enabled hub and current task')
     if actor!='showrunner' and (actor!=r['role'] or actor not in ('writer','reviewer')):
         raise ValueError('lookup belongs to the assigned role')
+    if cards_prohibited(r['spec']): raise ValueError('cards disabled by request')
     card_actor = r['role'] if actor=='showrunner' else actor
     if not r['spec'].get(card_actor+'Cards', True): raise ValueError('cards disabled for this experimental cell')
     if r['role']=='reviewer':
@@ -791,6 +809,95 @@ def execute(project,task,runner,plan=None):
     return {'call':str(call),'output':str(output),'exitCode':process.returncode}
 
 
+# mm-craft-v3 begin
+_craft_request = request_task
+_craft_context = context
+
+def _craft_disabled(req):
+    import re
+    return bool(re.search('(?:禁用|禁止|关闭|不许|别|不必|不要|不得|不用|不需要|无需|不允许|不)(?:再|去|任何|全部|所有|本次|本轮|外部|自动|参考|使用|套用|调取|调用|检索|查阅|读取|查|用){0,4}(?:查卡|用卡|查库|查书|检索|知识卡|方法卡|技巧卡|知识库|本卡)(?![《「“a-zA-Z0-9]|片?[0-9])|(?:知识卡|方法卡|知识库)(?:全部|都)?(?:关闭|禁用)|只用裸模型|仅凭模型自身|无卡(?:试写|写作|创作|模式)',req))
+
+def _craft_config():
+    try:
+        state=Path(os.environ.get('MM_CRAFT_STATE') or Path.home()/'.mm-drama/craft-v3').expanduser().resolve()
+        cfg=read(state/'settings.json')
+        if cfg.get('enabled') is not True:return None
+        installed=Path(cfg['project']).resolve()
+        if installed!=HERE.parent:
+            if cfg.get('source_mirror')!=str(HERE.parent):return None
+            if (installed/'scripts/showrunner.py').read_bytes()!=(HERE/'showrunner.py').read_bytes():return None
+        script=state/'engine/runtime.py'
+        if not script.is_file() or script.resolve()!=script:return None
+        return state,installed,script
+    except (OSError,KeyError,AttributeError,TypeError,ValueError):
+        return None
+
+def _craft_route(project, task, reading=None, notes=None):
+    import re
+    try:
+        r=task_record(project,task)
+        role=r['role']
+        if (role=='reviewer')!=bool(reading) or r['intent']=='recognition':return None
+        actor='showrunner' if r.get('executor')=='drama_showrunner' else role
+        lookup_access(project,task,actor,reading)
+        config=_craft_config()
+        if not config:return None
+        state,installed,script=config
+        spec=r['spec']
+        req=spec['request']
+        if _craft_disabled(req):return None
+        argv=[sys.executable,'-B',str(script),'--project',str(installed),'--state',str(state),
+              '--work',str(Path(project).resolve()),'--task',str(Path(task).resolve()),'--actor',actor]
+        if role!='reviewer':
+            key=r.get('keyScene') or re.search('第一集开场|前三集|核心创意|关键反转|高潮|大结局|季终',req)
+            return dict(phase='independent_first',risk='key' if key else 'normal',
+              instruction='先依据原题、事实和前情写独立方案或候选 A，暂不查方法。需要复看时用 consult_argv 加 --stage、--draft、--brief 进行取舍。可以只留 A。',
+              consult_argv=argv,guide=str(script.parent/'编剧调用.md'))
+        argv.extend(['--stage','review','--reading',str(Path(reading).resolve())])
+        if spec.get('reviewerCards') is not True:
+            return dict(phase='optional_review',stage='review',consult_argv=argv,
+                        instruction='仅有具体疑问时加 --query 复核，可直接交首读意见。')
+        proc=subprocess.run(argv,cwd=script.parent,stdin=subprocess.DEVNULL,capture_output=True,timeout=9,check=True)
+        packet=json.loads(proc.stdout)
+        if packet.get('cards'):return packet
+    except Exception:
+        return None
+
+def request_task(project,spec):
+    out=_craft_request(project,spec)
+    if out.get('task') and out.get('role') in ('writer','showrunner'):
+        route=_craft_route(project,out['task'])
+        if route:out['craft']=route
+    return out
+
+def context(project,task,reading):
+    out=_craft_context(project,task,reading)
+    if out.get('cardsEnabled'):
+        packet=_craft_route(project,task,reading,out.get('firstReadNotes'))
+        if packet:out['craft']=packet
+    return out
+
+def _craft_dispatch(project,task,payload,plan,*,spec=None,role=None):
+    # Prepare the new input before hashing. Never transform signed input at run time.
+    if plan or not spec or role not in ('writer','showrunner'):return payload
+    if spec.get('intent')=='recognition' or not spec.get(role+'Cards',True):return payload
+    if _craft_disabled(spec['request']) or not enabled(project) or not _craft_config():return payload
+    # 只移除中枢生成的开头访问说明，绝不按关键字删除用户正文。
+    body=payload
+    prefix='按需查卡编务接口（不得读取任务record里的管理信息）：'.encode()
+    first,sep,rest=body.partition(b'\n')
+    if first.startswith('你是统一编剧智能体'.encode()):
+        body=rest
+        first,sep,rest=body.partition(b'\n')
+    header='先独立构思。首稿仅据原题与本作材料，不查卡。另有签发方案时按授权执行。'
+    if first.startswith(prefix):
+        access=json.loads(first[len(prefix):])
+        later={key:access[key] for key in ('actor','discovery','expand') if key in access}
+        header+=' 仅供首稿冻结后按需补查 '+json.dumps(later,ensure_ascii=False)
+        body=rest
+    return (header+'\n').encode()+body
+# mm-craft-v3 end
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('project',type=Path)
     commands=p.add_subparsers(dest='command',required=True)
@@ -799,13 +906,15 @@ def main():
     for name in ('request','decide','method','arbitrate','ablation','recognize','work','import-draft','experience'):
         commands.add_parser(name).add_argument('--spec',type=Path,required=True)
     c=commands.add_parser('status');c.add_argument('--target',required=True)
-    commands.add_parser('plan').add_argument('--spec',type=Path,required=True)
+    c=commands.add_parser('plan');c.add_argument('--spec',type=Path,required=True)
+    c.add_argument('--action-only',action='store_true',help='只投递方法的具体行动，取舍和版本保留在编务回执')
     c=commands.add_parser('run');c.add_argument('--task',type=Path,required=True);c.add_argument('--runner',type=Path,required=True);c.add_argument('--plan',type=Path)
     for name in ('result','first-read'):
         c=commands.add_parser(name);c.add_argument('--task',type=Path,required=True);c.add_argument('--file',type=Path,required=True);c.add_argument('--execution',type=Path,required=True)
         if name=='result':
             c.add_argument('--status',choices=('complete','needs_material','failed'),default='complete')
             c.add_argument('--plan',type=Path)
+            c.add_argument('--rehearsal',type=Path,help='当前整集候选的分段试排 JSON')
     c=commands.add_parser('context');c.add_argument('--task',type=Path,required=True);c.add_argument('--reading',type=Path,required=True)
     c=commands.add_parser('review');c.add_argument('--task',type=Path,required=True);c.add_argument('--reading',type=Path,required=True);c.add_argument('--report',type=Path,required=True)
     c=commands.add_parser('catalog')
@@ -829,7 +938,7 @@ def main():
         if cmd=='configure':out=configure(project,args.enabled=='yes',args.mode)
         elif cmd=='plan':
             from unified_brain import compose
-            out=str(compose(project,read(args.spec)))
+            out=str(compose(project,read(args.spec),action_only=args.action_only))
         elif cmd=='work':out=set_work(project,read(args.spec))
         elif cmd=='import-draft':out=str(import_draft(project,read(args.spec)))
         elif cmd=='experience':out=str(experience(project,read(args.spec)))
@@ -841,7 +950,9 @@ def main():
         elif cmd=='recognize':out=recognize(project,read(args.spec))
         elif cmd=='status':out=status(project,args.target)
         elif cmd=='run':out=execute(project,args.task,read(args.runner),args.plan)
-        elif cmd=='result':out=str(result(project,args.task,args.file.read_bytes(),read(args.execution),args.status,args.plan))
+        elif cmd=='result':
+            rehearsal = read(args.rehearsal) if args.rehearsal else None
+            out=str(result(project,args.task,args.file.read_bytes(),read(args.execution),args.status,args.plan,rehearsal))
         elif cmd=='first-read':out=str(first_read(project,args.task,args.file.read_bytes(),read(args.execution)))
         elif cmd=='context':out=context(project,args.task,args.reading)
         elif cmd=='review':out=str(review(project,args.task,args.reading,read(args.report)))

@@ -96,7 +96,8 @@ def prepare(project, spec, formal):
             if row:
                 visible['matrix'] = row
     if 'nonverbalSeconds' in visible:
-        upper = visible.get('duration', {}).get('maxSeconds', visible.get('targetSeconds'))
+        duration = visible.get('duration', {})
+        upper = duration.get('targetSeconds') or duration.get('maxSeconds', visible.get('targetSeconds'))
         if upper is None or visible['nonverbalSeconds'] > upper:
             raise ValueError('nonverbalSeconds requires a duration and cannot exceed its upper bound')
     return visible, inputs
@@ -126,16 +127,25 @@ def _pacing_options(focus):
     return options
 
 
-def candidate_pacing(focus, text):
+def candidate_pacing(focus, text, rehearsal=None):
     episodes = screenplay_stats.split_episodes(text)
-    if len(episodes) > 1:
+    if len(episodes) > 1 and rehearsal is None:
         return {'warning': '候选含多集，请按集复核，不合并计算单集时长。'}
-    return screenplay_stats.pacing_report(episodes[0][1] if episodes else text, **_pacing_options(focus))
+    options = _pacing_options(focus)
+    totals = screenplay_stats.pacing_report(episodes[0][1] if episodes else text, **options)
+    if rehearsal is not None:
+        from rehearsal import audit
+        # Independent checks: the brief's global allowance already includes local holds.
+        options.pop('nonverbal_seconds', None)
+        totals['rehearsal'] = audit(text, rehearsal, **options)
+    return totals
 
 
 def guidance(focus):
     if whole(focus):
         direction = ('本次交一整集，局改只动授权行。若转折太快，补出对手的试探、还价或拒绝怎样改变下一步。'
+                     '先选最怕被挤掉的一刻，试演从看清新信息、听者改变动作到下一句。'
+                     '若观众顾不上同时读字和看脸，错开两者。挤了先剪重复解释，给反应留位置。'
                      '保留有作用的沉默。动作描述字数不折秒，与对白同步的动作不另计时。')
         if 'nonverbalSeconds' in focus:
             plan = screenplay_stats.pacing_report('', **_pacing_options(focus))
@@ -143,7 +153,7 @@ def guidance(focus):
             budget = str(low) if low == high else f'{low}–{high}'
             direction += f'按本次语速和独占时间假设，净口播约 {budget} 字，仅供试排，不凑字。'
     else:
-        direction = '整集信息只供定位，不扩大本场范围。时长按整集估算，留出演员反应。'
+        direction = '整集信息只供定位，不扩大本场范围。按本场的原句、走位和道具留出演员反应。'
     direction += '让选择产生看得见的后果。揭底前核对在场者和听者已知的事，人物要有理由开口。'
     if focus.get('ending') == 'closed':
         direction += '按本作结局收住，不另设续集任务。'

@@ -11,13 +11,13 @@ description: 分阶段创建、改编、续写、审核和去 AI 味短剧剧本
 
 普通创作请求统一进入 [总编剧决策说明](references/showrunner.md)。本Skill入口与 `drama_showrunner` 角色读取同一说明，只进入一次；角色不再递归唤起主Skill。用户仍按原习惯提出试戏、诊断、续写或局改，角色与模型分别配置。统一的是创作责任与知识取舍，独立首读和事实检查仍保留。
 
-统一编剧智能体识别本轮范围，结合本作材料按难题检索知识卡、判断条件和例外，并负责构思、普通场写作及选稿。新项目默认unified，由同一drama_showrunner执行主笔职能；用户选择独立主笔或沿用委派项目时可用delegated。知识卡作为外部方法记忆，不要求每场使用，不把检索命中当质量提升。每份候选只有一位主笔；审稿人先匿名正文首读，再核证和按需查卡，只交意见不改正稿。试戏可由统一智能体直接写或给一位主笔原题，零卡也可交稿，不要求整季初始化。仅审核时交诊断即停；局改只回派授权行，同一文学问题默认一轮。正文、读者意见和事实门互不替代。
+总编剧先依据本作材料独立构思，再决定是否查方法。新项目默认 unified，由 drama_showrunner 执笔。用户可指定独立主笔或沿用 delegated。每份候选一位主笔，试戏可零卡直接交稿，毋须初始化整季。审稿人先匿名读正文，记录感受后再核证。仅审核时交诊断即停，局改只回派授权行。原有事实门、审稿与签发权限不变。
 
 写连载首集、处理相邻集或用户想要爆款感时，按[观众为什么愿意再看一集](references/episode-reading.md)对读开场、本集所得和下一步。真实市场调研与普通试戏分开，不用固定秒数或反转次数代替判断。
 
-指定时长、写整集或反馈“字少、太薄、演不满”时，按[对白量与试排](references/screenplay-pacing.md)处理。用 `screenplay_stats.py --pacing` 分计正文与净台词，复核独占画面和人物来回交锋。仅审稿或更新技能时保留原稿。
+指定时长、写整集或反馈“太薄、太赶、反应没演完、信息看不懂”时，按[对白量与试排](references/screenplay-pacing.md)处理。用 `screenplay_stats.py --pacing` 分计正文与净台词，再选最容易被挤掉的一处，对着前后原句走一遍。分开看信息何时能认清、人物何时改变选择、动作能否做完。有局部时间争议或试读时码时用 `rehearsal.py` 核对。仅审稿或更新技能时保留原稿。
 
-遇到复杂创作难题，优先用 [catalog 和 select](references/showrunner-operations.md#按场选读知识卡) 按本作情境选读个人卡。模型判断哪张卡能改变眼前的动作，脚本核对作用范围和版本。明确知道关键词时可直接 lookup。独立首读前不查卡。
+原生 [catalog 和 select](references/showrunner-operations.md#按场选读知识卡) 供已有流程按需补查。不要就同一难题重复装配知识。独立首读前不查卡。
 
 可执行中枢见 [showrunner.py](scripts/showrunner.py)，按项目开关试用并可回退；旧CLI保持原用法。已有轻量简报、快照与实验工具见 [production-workflow.md](references/production-workflow.md)，它们是能力，不另行决定创作阶段。阶段事实与正式检查见下文资源索引。
 
@@ -28,7 +28,7 @@ description: 分阶段创建、改编、续写、审核和去 AI 味短剧剧本
 3. 用 `scripts/init_project.py` 创建所需骨架；`--through brief|story-bible` 限定本轮范围。用 `workflow.py PROJECT set-specs` 分步保存真实原话与消息定位；来源用 `--source-mode original|adaptation|market_research`（`source_remix`仅兼容旧项目），`init --mode`仅决定骨架、不算来源选择。选定来源时补齐相应空骨架与索引依赖，不覆盖已有正文；切换明确来源时原字节归档旧来源证据，再重置新路由证据，详见 [source-intake.md](references/source-intake.md)。齐全前保持 `awaiting_production_specs`；新增来源/时长/集数初始化参数必须配真实回执；旧制作方式/总数参数单独出现只作待核候选。期望集数存 `.drama/production-specs.json`，实际规划总数用 `set-plan --total-episodes N --reason ...` 另存 `.drama/episode-plan.json`，`state.totalEpisodes` 镜像实际数，不冒填为同一个字段。来源后了解题材、屏幕、交付与协作等普通需求，再选时长和期望集数；题材等普通需求可先标待定。机器值与加载规则见 [routing-map.yaml](references/routing-map.yaml)。改编项记录素材位置、来源和用户授权声明，不代替法律判断。
 4. 启动选择按当前等待点逐项提问；其他只追问会改变结果的关键缺口，一次最多三项。其余标记为“待定”，不得偷偷固化。
 5. 按当前阶段读取资源，不要一次加载全部参考资料或全部原著。
-6. 优先读取项目启动单中的“个人知识库路径”，否则从当前工作区向上查找 `knowledge-base/`；按 [knowledge-base.md](references/knowledge-base.md) 检索个人卡与随技能提供的24张方法摘要，匹配任务的个人 active 卡优先。没有个人库时直接使用随包库，旧三张公开卡保留为兼容兜底。
+6. 需要补查时，优先使用项目启动单指定的个人知识库或本剧私库。共用方法与本剧材料分开，参见 [knowledge-base.md](references/knowledge-base.md)。
 
 作品切换、原创／改编／旧稿起点与长期经验的作用域由 [总编剧入口](references/showrunner.md#作品边界与起点) 统一判断；示例人物、剧名和集数不作为新作默认值。
 
@@ -49,9 +49,9 @@ description: 分阶段创建、改编、续写、审核和去 AI 味短剧剧本
 
 ## 分阶段检索个人知识
 
-五书方法从落笔前参与底稿、大纲、分集、场次与对白；《故事》通常每个子任务选1张，跨域最多2张，可随阶段换卡。日常梗概、结构、秘密揭露、相邻集卡点、对白改稿，以及“教我写/给我练一题”，先按 [五书写作能力](references/writing-capabilities.md) 从原文证据定位问题，再用下述检索入口选已启用卡。用户无需指定书名。局部任务先交范围内可用稿，纯润色不改锁定剧情，无隐瞒驱动的戏跳过秘密方法；教学才采用诊断、示范、复练。书籍原则、公开目录主题与交接包项目实践分开归属，不将检索命中或材料存在报告成已应用或已核全文。
+创作先有独立稿，再从人物、动作或因果找难题。已有稿足够就保留。教学、指定书目或方法分析可直接查 [五书写作能力](references/writing-capabilities.md)。纯润色不改变锁定剧情。
 
-现行路线正式项目在开始生成当前阶段产物前运行 `scripts/search_knowledge.py`，只装配匹配任务的少量 `active` 卡片；试戏按主笔指南遇到具体难题再取相关卡，不强制检索：
+未接入统一检索时，可按难题使用 `scripts/search_knowledge.py` 的阶段参数。
 
 - 故事发现、故事圣经：`--stage planning`；
 - 整季结构：`--stage structure`；
@@ -61,7 +61,7 @@ description: 分阶段创建、改编、续写、审核和去 AI 味短剧剧本
 - 小说拆解与改编映射：`--stage adaptation`；
 - 多轮审核和制作检查：`--stage review`。
 
-同时传入当前题材与制作形式，并用一句任务摘要作为查询词；默认最多取 8—10 条。不要读取整个 `cards/`。当前项目明确要求、锁定事实、安全与版权硬约束优先于知识卡；卡片例外命中时不应用；`draft`、`pending-conflict`、`rejected`、`deprecated`、`archived` 一律不得自动应用。把本轮真正影响创作或审核的规则 ID 记录在审核报告，不能把“检索到”冒充“已使用”。
+同时传入当前题材与制作形式，并用一句任务摘要作为查询词；只取和本次决定有关的方法。不要读取整个 `cards/`。当前项目明确要求、锁定事实、安全与版权硬约束优先于知识卡；卡片例外命中时不应用；`draft`、`pending-conflict`、`rejected`、`deprecated`、`archived` 一律不得自动应用。把本轮真正影响创作或审核的规则 ID 记录在审核报告，不能把“检索到”冒充“已使用”。
 
 ## 正式状态与执行能力
 
@@ -99,3 +99,9 @@ description: 分阶段创建、改编、续写、审核和去 AI 味短剧剧本
 ## 脚本约定
 
 所有脚本仅负责初始化、依赖传播、状态迁移、上下文装配、字段校验、统计和文档导出，不用程序分数替代创作判断。状态 JSON 必须带 `schemaVersion`；上游 revision 改变后，下游在重新审核前保持 `stale`。知识库脚本只做确定性提取、启发式分类/冲突提示和检索；Codex 仍须语义复核知识卡。先运行 `python3 scripts/<name>.py --help` 查看参数；模板位于 `assets/`，复制后再填写，不直接覆盖模板。生成 `.docx` 时优先复用 Codex 工作区 Python；缺少依赖时按 [Word 环境说明](references/word-delivery.md#准备-word-导出环境) 安装随包清单，正式件仍须经过实际渲染和逐页检查。
+
+
+<!-- mm-craft-v3 begin -->
+### V3 · 方法可选
+仅当工单返回 craft.phase=independent_first 且独立稿遇到具体难题时，按 craft.guide 查阅所需小节。用 consult_argv 加 --stage、--draft、--brief 冻结原稿后再查。保留原稿或全拒均可。普通场一稿，关键节点有不同走法才匿名对照。用 bind_plan.py 绑定方案，用 runtime.py --record 核实实际变动，正式审核与批准照旧。
+<!-- mm-craft-v3 end -->

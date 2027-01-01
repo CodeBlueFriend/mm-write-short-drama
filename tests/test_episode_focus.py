@@ -10,6 +10,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]/'mm-write-short-drama/scripts'
 sys.path.insert(0, str(SCRIPTS))
 import creative_workflow as creative
 import showrunner as hub
+from rehearsal import cue_sheet
 
 
 class EpisodeFocusTests(unittest.TestCase):
@@ -70,6 +71,37 @@ class EpisodeFocusTests(unittest.TestCase):
         notes = hub.first_read(self.root, review, b'read', dict(mode='same_conversation'))
         self.assertEqual(hub.context(self.root, review, notes)['verification']['pacing'], pacing)
 
+    def test_windows_follow_the_candidate_only_after_anonymous_reading(self):
+        text = '甲：我知道。\n▲乙放下筷子。\n乙：行。'
+        author = dict(writerId='fixture')
+        plan = dict(script_sha256=cue_sheet(text)['script_sha256'], beats=[
+            dict(through=2, end=1, holds=[dict(kind='emotion', place='after',
+                                             seconds=1, cue='先看筷子停住')]),
+            dict(through=3, end=5)])
+        task = self.task(episodeFocus=dict(wholeEpisode=True, targetSeconds=5,
+                                          charsPerSecond=3, nonverbalSeconds=2))
+        output = hub.result(self.root, task, text.encode(), author, rehearsal=plan)
+        pacing = hub.read(output)['pacing']
+        self.assertEqual(pacing['planned_seconds'], 3.3)
+        self.assertEqual(pacing['rehearsal']['short_beats'], [1])
+        self.assertEqual(pacing['rehearsal']['target_delta_seconds'], 0)
+        self.assertEqual(json.loads(hub.checked_file(output, 'rehearsal.json')), plan)
+        review = self.task(intent='diagnosis', candidate=str(output))
+        packet = hub.checked_file(review, 'input.txt').decode()
+        for token in ('先看筷子停住', 'short_beats', plan['script_sha256']):
+            self.assertNotIn(token, packet)
+        notes = hub.first_read(self.root, review, b'notes', dict(mode='same_conversation'))
+        self.assertEqual(hub.context(self.root, review, notes)['verification']['pacing'], pacing)
+        with self.assertRaises(ValueError):
+            hub.result(self.root, task, (text+'\n乙：慢点。').encode(), author, rehearsal=plan)
+        for invalid in (self.task(), review):
+            with self.assertRaises(ValueError):
+                hub.result(self.root, invalid, text.encode(), author, rehearsal=plan)
+        with self.assertRaises(ValueError):
+            hub.result(self.root, task, b'detail', author, 'failed', rehearsal=plan)
+        retry = hub.result(self.root, task, text.encode(), author)
+        self.assertNotIn('rehearsal', hub.read(retry)['pacing'])
+
     def test_pacing_is_opt_in_and_never_aggregates_multiple_episodes(self):
         author = dict(writerId='fixture')
         scene = self.task(episodeFocus=dict(wholeEpisode=False, targetSeconds=70))
@@ -100,6 +132,13 @@ class EpisodeFocusTests(unittest.TestCase):
             self.assertEqual(candidate['currentAtReturn'], current)
             pacing = candidate['pacing']
             self.assertEqual((pacing['spoken_budget_min'], pacing['spoken_budget_max']), budgets)
+
+    def test_explicit_target_overrides_upper_bound_for_reserves(self):
+        (self.root/'.drama/production-specs.json').write_text(json.dumps(dict(
+            duration=dict(minSeconds=60, maxSeconds=100, targetSeconds=80))))
+        with self.assertRaisesRegex(ValueError, 'nonverbalSeconds'):
+            hub.episode_focus.prepare(self.root, dict(episodeFocus=dict(
+                wholeEpisode=True, nonverbalSeconds=85)), True)
 
     def test_revision_recounts_the_whole_return_without_expanding_an_unmarked_scene(self):
         author = dict(writerId='fixture')
